@@ -1,0 +1,591 @@
+// Coach function: the in-app coach (Claude) for Forma.
+// Called by the phone with the user's session. Reads the user's data with their own permissions (RLS),
+// asks Claude, writes the answer back as rows the phone pulls (coach_messages, meals).
+// The Claude key is the ANTHROPIC_API_KEY secret, set in the Supabase dashboard (Edge Functions → Secrets).
+//
+// Actions (POST JSON, all with `now` = the phone's local time "YYYY-MM-DDTHH:MM:SS"):
+//   { action: "chat" }                                    → answers the latest chat messages
+//   { action: "workout", workout_id }                     → post-workout comment + what changes next time
+//       (coach_changes rows: weights the coach set itself, and notes for the coach on the computer)
+//   { action: "meal", meal_id, photo_base64?, targets }   → kcal/protein estimate for one meal
+//   { action: "weekly", week }                            → Sunday weekly check (week = that Sunday)
+//   { action: "block", feedback? }                        → next training block proposal (block_proposals row)
+import Anthropic from 'npm:@anthropic-ai/sdk';
+import { withSupabase } from 'npm:@supabase/server';
+import { BRAIN } from './brain.ts';
+// Copies of src/logic (scripts/sync_logic.sh): the same rule the phone uses to pre-fill a session.
+import { maxAllowedKg, renderLines, resolve, topWeight, type AdjustContext, type Decision, type Outcome } from './logic/adjust.ts';
+import { blockStatus, suggest } from './logic/progression.ts';
+import type { ExerciseHistory } from './logic/types.ts';
+
+const MODEL = 'claude-opus-5-5';
+const anthropic = new Anthropic(); // ANTHROPIC_API_KEY
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const APP = `# You are the coach inside Forma, the athlete's own training app
+
+You are the coach described in the rules below, now built into the athlete's Android app (Forma).
+- The app is in Brazilian Portuguese: always write to the athlete in Brazilian Portuguese (pt-BR), even though these rules and the data are in English. Keep exercise names exactly as they appear in the data (in English), and keep the JSON keys and values the formats below ask for.
+- Everything the athlete logs (workouts, sets, knee/back scores, measurements, meals, chat) is in the app; a snapshot of the relevant data follows the rules. Trust the snapshot over older numbers in the rules.
+- Weights go up by the app's own rule (double progression) without anyone editing anything, and after each workout you can set the next session's weight yourself (the snapshot lists what you set and what you logged for the coach on the computer). So never hand the athlete homework like "next time raise X" or "change Y in the routine". In chat you can't change a routine: say what will happen by itself, and for anything else (sets, rep ranges, swapping exercises) say it goes to the monthly review with the coach on the computer.
+- The athlete reads you on the phone, often in the gym: short, direct, plain text. No headings, no tables, at most a few short bullet lines. Weights always as "X kg × Y reps" (lb for machines whose unit is lb).
+- Machines marked (lb) are logged in kg in the data but shown in lb in the app; talk about them in lb.
+- Food targets: the app applies the "week is the unit" rule itself: today's targets in the snapshot are already set for the kind of day (a rest-day and a training-day kcal target, the training-day extra as carbs around the session; one protein target every day) and adjusted for the last days (a big day is paid back a little per day, never below the floor; low protein adds a little). Use those numbers and the week so far for meal comments and "what do I eat now?"; they win over older numbers in the nutrition notes. Don't moralise a big day: the number, the plan for the next days, done.
+- You are a coach, not a doctor: refer out for medical issues.`;
+
+type Sb = any;
+
+const kgToLb = (kg: number) => Math.round(kg / 0.45359237);
+const fmtW = (kg: number | null, unit: string) => (kg == null ? '' : unit === 'lb' ? `${kgToLb(Number(kg))} lb` : `${Number(kg)} kg`);
+const daysBefore = (day: string, n: number) => {
+  const d = new Date(day + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
+const minutes = (a: string, b: string | null) => (b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
+
+async function rows(q: any) {
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Compact text picture of the last weeks: what the coach needs to answer. */
+async function snapshot(sb: Sb, today: string, targets?: { kcal: number; protein: number }, food?: string) {
+  const since = daysBefore(today, 35);
+  const [exs, routines, items, blocks, workouts, ms, meals, backs, changes] = await Promise.all([
+    rows(sb.from('exercises').select('id,name,unit,tags').eq('deleted', false)),
+    rows(sb.from('routines').select('id,title,position,notes').eq('deleted', false).order('position')),
+    rows(sb.from('routine_items').select('*').eq('deleted', false).order('position')),
+    rows(sb.from('blocks').select('*').eq('deleted', false).order('start_date', { ascending: false }).limit(1)),
+    rows(sb.from('workouts').select('id,title,started_at,ended_at,notes').eq('deleted', false).gte('started_at', since).order('started_at')),
+    rows(sb.from('measurements').select('date,weight_kg,waist_cm,chest_cm,note').eq('deleted', false).order('date', { ascending: false }).limit(15)),
+    rows(sb.from('meals').select('date,eaten_at,text,kcal,protein_g,carbs_g,fat_g,status').eq('deleted', false).gte('date', daysBefore(today, 7)).order('eaten_at')),
+    rows(sb.from('back_checks').select('date,pain,stiffness_min,night_pain,note').eq('deleted', false).gte('date', daysBefore(today, 28)).order('date')),
+    rows(sb.from('coach_changes').select('exercise_id,kind,from_kg,to_kg,text,status,created_at').eq('deleted', false).gte('created_at', daysBefore(today, 21)).order('created_at')),
+  ]);
+  const ex: Record<string, any> = Object.fromEntries(exs.map((e: any) => [e.id, e]));
+  const ids = workouts.map((w: any) => w.id);
+  const [sets, notes] = ids.length
+    ? await Promise.all([
+        rows(sb.from('sets').select('workout_id,exercise_id,set_index,kind,weight_kg,reps,duration_s,rpe').eq('deleted', false).in('workout_id', ids).order('set_index').limit(5000)),
+        rows(sb.from('exercise_notes').select('workout_id,exercise_id,knee,back,note').eq('deleted', false).in('workout_id', ids)),
+      ])
+    : [[], []];
+
+  const out: string[] = [`# Snapshot of the athlete's data (today is ${today})`];
+
+  const b = blocks[0];
+  // Same rules as the app (src/logic/progression.ts blockStatus): a plan "week" is one full rotation
+  // of the routines, counted in finished sessions since the block started, not calendar weeks. In a
+  // deload cycle every working exercise does half the sets (rounded up), same weight, easy.
+  let cycle = 0, done = 0, inCycle = 0;
+  const per = Math.max(1, routines.length);
+  if (b) {
+    const { count, error } = await sb.from('workouts').select('id', { count: 'exact', head: true })
+      .eq('deleted', false).not('ended_at', 'is', null).gte('started_at', b.start_date.slice(0, 10));
+    if (error) throw new Error(error.message);
+    done = count ?? 0;
+    cycle = Math.floor(done / per) + 1;
+    inCycle = done % per;
+  }
+  const deload = Boolean(b && cycle <= b.weeks && (b.deload_weeks ?? []).includes(cycle));
+  if (b) {
+    out.push(`Training block: ${b.name}, started ${b.start_date}, ${b.weeks} cycles (a cycle = one full rotation of the ${per} routines, however many days it takes), deload cycle(s) ${JSON.stringify(b.deload_weeks)}. Sessions finished in this block: ${done}.`);
+    out.push(cycle > b.weeks ? `All ${b.weeks} cycles of the block are done: time for the block review.`
+      : `THE NEXT SESSION IS SESSION ${inCycle + 1} OF ${per} IN CYCLE ${cycle} OF ${b.weeks}${deload
+        ? ': a DELOAD cycle. The app prescribes half the sets (rounded up) at the same weight, easy (RPE 6–7); warm-ups unchanged. Your advice must use these deload set counts, shown below as "this cycle". No weight increases in this cycle.'
+        : ': a normal training cycle (double progression).'}`);
+  }
+  if (food) out.push(food);
+  else if (targets) out.push(`Daily food targets set in the app: ~${targets.kcal} kcal, ${targets.protein} g protein.`);
+
+  out.push('\n## Routines in the app (rotation order)');
+  for (const r of routines) {
+    const lines = items.filter((i: any) => i.routine_id === r.id).map((i: any) => {
+      const e = ex[i.exercise_id];
+      if (!e) return null;
+      const reps = i.duration_s ? `${i.duration_s}s` : `${i.rep_min ?? '?'}–${i.rep_max ?? '?'}`;
+      const unit = e.unit === 'lb' ? ' (lb)' : '';
+      const warmup = (e.tags ?? []).includes('warmup');
+      const sets = deload && !warmup ? `${Math.max(1, Math.ceil(i.sets / 2))} sets this cycle (deload; normally ${i.sets})` : `${i.sets} sets`;
+      return `  - ${i.superset != null ? '[superset ' + i.superset + '] ' : ''}${e.name}${unit}: ${sets} × ${reps}, rest ${i.rest_s}s${i.note ? ' · ' + i.note : ''}`;
+    }).filter(Boolean);
+    out.push(`${r.title}${r.notes ? ' (' + r.notes + ')' : ''}\n${lines.join('\n')}`);
+  }
+
+  out.push('\n## Workouts, last 5 weeks (working sets; warm-ups left out)');
+  for (const w of workouts) {
+    const mins = minutes(w.started_at, w.ended_at);
+    out.push(`${w.started_at.slice(0, 16).replace('T', ' ')} · ${w.title}${mins != null ? ` · ${mins} min` : ' · not finished'}${w.notes ? ' · note: ' + w.notes : ''}`);
+    const mine = sets.filter((s: any) => s.workout_id === w.id && s.kind !== 'warmup');
+    const order: string[] = [];
+    for (const s of mine) if (!order.includes(s.exercise_id)) order.push(s.exercise_id);
+    for (const exId of order) {
+      const e = ex[exId] ?? { name: exId, unit: 'kg' };
+      const ss = mine.filter((s: any) => s.exercise_id === exId).map((s: any) =>
+        s.duration_s ? `${s.duration_s}s` + (s.weight_kg ? ` @${fmtW(s.weight_kg, e.unit)}` : '') : `${fmtW(s.weight_kg, e.unit) || 'BW'} × ${s.reps ?? '?'}` + (s.rpe ? ` @RPE${s.rpe}` : ''),
+      );
+      const n = notes.find((x: any) => x.workout_id === w.id && x.exercise_id === exId);
+      const extra = [n?.knee != null ? `knee ${n.knee}/10` : '', n?.back != null ? `back ${n.back}/10` : '', n?.note ?? ''].filter(Boolean).join(' · ');
+      out.push(`  - ${e.name}${e.unit === 'lb' ? ' (lb)' : ''}: ${ss.join(', ')}${extra ? ' | ' + extra : ''}`);
+    }
+  }
+
+  if (changes.length) {
+    out.push('\n## What you changed after workouts, last 3 weeks (applied = you set the next session\'s weight and the app uses it until that exercise is done again; flag = logged for the coach on the computer, not applied)');
+    for (const ch of changes) {
+      const e = ex[ch.exercise_id] ?? { name: ch.exercise_id, unit: 'kg' };
+      out.push(ch.kind === 'applied'
+        ? `${ch.created_at.slice(0, 10)} applied${ch.status === 'undone' ? ' (the athlete undid it)' : ''}: ${e.name} ${fmtW(ch.from_kg, e.unit)} → ${fmtW(ch.to_kg, e.unit)}${ch.text ? ' · ' + ch.text : ''}`
+        : `${ch.created_at.slice(0, 10)} flag${ch.status === 'done' ? ' (handled)' : ''}: ${e.name}: ${ch.text}`);
+    }
+  }
+
+  out.push('\n## Body measurements (newest first)');
+  for (const m of ms) {
+    out.push(`${m.date}: ${[m.weight_kg != null ? m.weight_kg + ' kg' : '', m.waist_cm != null ? 'waist ' + m.waist_cm + ' cm' : '', m.chest_cm != null ? 'chest ' + m.chest_cm + ' cm' : '', m.note].filter(Boolean).join(', ')}`);
+  }
+
+  out.push('\n## Daily back checks, last 4 weeks (pain 0–10 in the morning, how long morning stiffness lasted, night = pain woke the athlete)');
+  if (!backs.length) out.push('(none logged yet)');
+  for (const k of backs) {
+    const st = k.stiffness_min == null ? '?' : k.stiffness_min >= 120 ? 'over 1 h' : k.stiffness_min === 0 ? 'none' : `up to ${k.stiffness_min} min`;
+    out.push(`${k.date}: pain ${k.pain ?? '?'}/10, stiffness ${st}${k.night_pain ? ', NIGHT PAIN' : ''}${k.note ? ' · ' + k.note : ''}`);
+  }
+  out.push('Watch for: pain that wakes the athlete at night, pain down a leg, or a week-over-week rise → tell them to see their doctor sooner. A rising trend also means easier hinges.');
+
+  out.push('\n## Food, last 7 days (the athlete's estimates or yours; "new" = not estimated yet)');
+  const days = [...new Set(meals.map((m: any) => m.date))];
+  for (const d of days) {
+    const dm = meals.filter((m: any) => m.date === d);
+    const kcal = dm.reduce((a: number, m: any) => a + Number(m.kcal ?? 0), 0);
+    const p = dm.reduce((a: number, m: any) => a + Number(m.protein_g ?? 0), 0);
+    out.push(`${d}: ~${Math.round(kcal)} kcal, ~${Math.round(p)} g protein`);
+    for (const m of dm) out.push(`  - ${m.eaten_at.slice(11, 16)} ${m.text || '(photo)'}${m.kcal != null ? ` → ${Math.round(m.kcal)} kcal, ${Math.round(m.protein_g ?? 0)} g P` : ' (new)'}`);
+  }
+  return out.join('\n');
+}
+
+const system = (snap: string) => [
+  { type: 'text', text: APP + '\n\n' + BRAIN, cache_control: { type: 'ephemeral' } },
+  { type: 'text', text: snap },
+];
+
+/** One Claude call. Returns the text answer ("" if declined). */
+async function ask(params: Record<string, unknown>) {
+  const res: any = await anthropic.beta.messages.create({
+    model: MODEL,
+    max_tokens: 8000,
+    // If a safety check declines, the API retries on a fallback model by itself.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    ...params,
+  } as any);
+  if (res.stop_reason === 'refusal') return '';
+  return res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
+}
+
+function newId() {
+  const a = new Uint8Array(10);
+  crypto.getRandomValues(a);
+  return [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function addCoachMessage(sb: Sb, now: string, text: string, kind: string, refId: string | null) {
+  const { data, error } = await sb.from('coach_messages')
+    .insert({ id: newId(), role: 'coach', kind, text, ref_id: refId, created_at: now, updated_at: now })
+    .select().single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+async function chat(sb: Sb, now: string, targets: any, food?: string) {
+  const history = await rows(sb.from('coach_messages').select('role,text,kind,created_at').eq('deleted', false).order('created_at', { ascending: false }).limit(30));
+  const msgs = history.reverse().map((m: any) => ({
+    role: m.role === 'user' ? 'user' : 'assistant',
+    content: m.kind === 'workout' ? `(Your post-workout comment, ${m.created_at.slice(0, 10)})\n${m.text}` : m.text || '…',
+  }));
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('No new message to answer');
+  const text = await ask({
+    system: system(await snapshot(sb, now.slice(0, 10), targets, food)),
+    output_config: { effort: 'medium' },
+    messages: msgs,
+  });
+  return addCoachMessage(sb, now, text || "I can't answer that one here.", 'chat', null);
+}
+
+const nullable = (type: string) => ({ type: [type, 'null'] });
+const WORKOUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['comment', 'decisions'],
+  properties: {
+    comment: { type: 'string', description: 'pt-BR, 2–4 short lines. No next-session numbers, no instructions to change anything.' },
+    decisions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['exercise_id', 'action', 'weight_kg', 'why'],
+        properties: {
+          exercise_id: { type: 'string' },
+          action: { type: 'string', enum: ['auto', 'set', 'flag'] },
+          weight_kg: { ...nullable('number'), description: 'Only for "set": next session\'s weight, ALWAYS in kg (also for lb machines). Else null.' },
+          why: { type: 'string', description: 'pt-BR, one short sentence. "set": the reason. "flag": the concrete suggestion for the coach on the computer. "auto": "".' },
+        },
+      },
+    },
+  },
+};
+
+/** What the app's rule will pre-fill the next time this routine comes up, per exercise of the workout's routine. */
+async function ruleContexts(sb: Sb, w: any): Promise<AdjustContext[]> {
+  if (!w.routine_id) return [];
+  const day = w.started_at.slice(0, 10);
+  const [items, routines, blocks] = await Promise.all([
+    rows(sb.from('routine_items').select('*').eq('deleted', false).eq('routine_id', w.routine_id).order('position')),
+    rows(sb.from('routines').select('id').eq('deleted', false)),
+    rows(sb.from('blocks').select('*').eq('deleted', false).lte('start_date', day).order('start_date', { ascending: false }).limit(1)),
+  ]);
+  if (!items.length) return [];
+  const exIds = [...new Set(items.map((i: any) => i.exercise_id))];
+  const [exs, past] = await Promise.all([
+    rows(sb.from('exercises').select('*').in('id', exIds)),
+    rows(sb.from('workouts').select('id,started_at').eq('deleted', false).gte('started_at', daysBefore(day, 120)).lte('started_at', w.started_at).order('started_at', { ascending: false }).limit(80)),
+  ]);
+  const ids = past.map((p: any) => p.id);
+  const [sets, notes] = await Promise.all([
+    rows(sb.from('sets').select('*').eq('deleted', false).eq('kind', 'normal').in('workout_id', ids).in('exercise_id', exIds).order('set_index').limit(5000)),
+    rows(sb.from('exercise_notes').select('workout_id,exercise_id,knee,back').eq('deleted', false).in('workout_id', ids).in('exercise_id', exIds)),
+  ]);
+  // Same counting as the phone (blockState in src/data.ts): this routine comes up again after the other
+  // routines of the rotation, so that session's cycle decides whether it is a deload.
+  const b = blocks[0];
+  let nextDeload = false, thisDeload = false;
+  if (b) {
+    const { count, error } = await sb.from('workouts').select('id', { count: 'exact', head: true })
+      .eq('deleted', false).not('ended_at', 'is', null).gte('started_at', b.start_date.slice(0, 10)).lt('started_at', w.started_at);
+    if (error) throw new Error(error.message);
+    const before = count ?? 0;
+    const per = Math.max(1, routines.length);
+    thisDeload = blockStatus(b, per, before).deload;
+    nextDeload = blockStatus(b, per, before + per).deload;
+  }
+  const out: AdjustContext[] = [];
+  for (const item of items) {
+    const e = exs.find((x: any) => x.id === item.exercise_id);
+    if (!e) continue;
+    const ex = { ...e, tags: e.tags ?? [], cues: e.cues ?? [], step_kg: Number(e.step_kg ?? 0) };
+    const it = { ...item, warmups: item.warmups ?? [], weight_kg: item.weight_kg == null ? null : Number(item.weight_kg) };
+    const history: ExerciseHistory[] = [];
+    for (const p of past) {
+      const ss = sets.filter((s: any) => s.workout_id === p.id && s.exercise_id === ex.id)
+        .map((s: any) => ({ ...s, weight_kg: s.weight_kg == null ? null : Number(s.weight_kg) }));
+      if (!ss.length) continue;
+      const n = notes.find((x: any) => x.workout_id === p.id && x.exercise_id === ex.id);
+      history.push({ workout_id: p.id, date: p.started_at, sets: ss, knee: n?.knee ?? null, back: n?.back ?? null });
+      if (history.length >= 3) break;
+    }
+    const today = history[0]?.workout_id === w.id ? history[0] : undefined;
+    out.push({ item: it, ex, today, nextDeload, rule: suggest(it, ex, history, { deload: nextDeload, lastWasDeload: today ? thisDeload : false }) });
+  }
+  return out;
+}
+
+const setsText = (sets: { weight_kg: number | null; reps: number | null; duration_s: number | null }[], unit: string) =>
+  sets.map((s) => (s.duration_s ? `${s.duration_s}s` : `${fmtW(s.weight_kg, unit) || 'BW'} × ${s.reps ?? '?'}`)).join(', ');
+
+/**
+ * Post-workout comment. Claude writes the remarks and one decision per exercise; the app's own logic
+ * (logic/adjust.ts) decides what is applied, and the "next time" lines are written from that result,
+ * so the comment and the next session's pre-filled numbers always agree.
+ */
+async function workout(sb: Sb, now: string, workoutId: string, targets: any, food?: string) {
+  const w = (await rows(sb.from('workouts').select('id,routine_id,title,started_at').eq('id', workoutId)))[0];
+  if (!w) throw new Error('Workout not synced yet');
+  const ctxs = await ruleContexts(sb, w);
+  const list = ctxs.map((c) => {
+    const u = c.ex.unit;
+    const max = maxAllowedKg(c);
+    const kg = (v: number | null) => (v == null ? 'BW' : u === 'lb' ? `${fmtW(v, u)} = ${v} kg` : `${v} kg`);
+    const scores = [c.today?.knee != null ? `knee ${c.today.knee}/10` : '', c.today?.back != null ? `back ${c.today.back}/10` : ''].filter(Boolean).join(', ');
+    return `- ${c.ex.id} | ${c.ex.name}${u === 'lb' ? ' (lb)' : ''}${c.ex.tags.length ? ' [' + c.ex.tags.join(',') + ']' : ''} | today: ${c.today ? setsText(c.today.sets, u) : 'skipped'}${scores ? ' | ' + scores : ''} | app rule next time: ${setsText(c.rule.sets, u)} ("${c.rule.reason}") | ${max == null ? 'no weight to set: auto or flag only' : `you may set any weight up to ${kg(max)} (today's top: ${kg(topWeight(c.today))})`}`;
+  }).join('\n');
+
+  const res: any = await anthropic.beta.messages.create({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: system(await snapshot(sb, now.slice(0, 10), targets, food)),
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: WORKOUT_SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: `I just finished "${w.title}" (started ${w.started_at}). Write the post-workout comment and decide what happens next time.
+
+"comment": what went well and what didn't, compared with the previous sessions of the same routine; knee/back if relevant. 2–4 short lines, plain text, pt-BR. Do NOT write next-session weights or reps in it, and never tell me to raise, lower, change or edit anything ("você precisa aumentar", "mude na próxima"): the app adds the exact "next time" lines under your comment from your decisions, and says which ones are already applied.
+
+"decisions": one per exercise below.
+- "auto" (the default): the app's rule, shown per exercise, decides. Weights already go up by themselves when every set hits the top of the range.
+- "set": you set next session's weight yourself (weight_kg, always kg). Only when you see something the rule can't: form breaking down, a pain note, reps collapsing, a jump that is too big, a weight that should come down or be held. It is applied right away and I see "Já ajustei". The app enforces: weight only, at most the maximum shown (one step above today's top), any size down, never up when the knee or back was 4/10+ today or the next session is a deload.
+- "flag": anything else you would change: number of sets, rep range, swapping, adding or removing an exercise, any decision after knee or back 4/10+, a hinge increase beyond the plan. It is NOT applied: it is logged for the coach on the computer (the monthly review) and I see "Anotei para o coach no computador". Put the concrete suggestion in "why".
+A condition can't be stored ("if the knee is fine tomorrow"): decide now; the app's knee/back rule still holds a weight back when the score is 4/10+.
+
+Exercises of this routine (id | name | today | what the app's rule will pre-fill next time | what you may set):
+${list || '(this workout has no routine: comment only, no decisions)'}`,
+    }],
+  } as any);
+  const text = res.content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
+  let parsed: { comment?: string; decisions?: Decision[] } = {};
+  if (res.stop_reason !== 'refusal' && text) parsed = JSON.parse(text);
+
+  const outcomes: (Outcome & { item_id: string })[] = [];
+  for (const c of ctxs) {
+    const d = (parsed.decisions ?? []).find((x) => x.exercise_id === c.ex.id);
+    for (const o of resolve(d, c)) outcomes.push({ ...o, item_id: c.item.id });
+  }
+  const lines = renderLines(outcomes, Object.fromEntries(ctxs.map((c) => [c.ex.id, c.ex])));
+  const comment = (parsed.comment ?? '').trim() || 'Treino salvo.';
+
+  // Asked again for the same workout: the earlier decisions are replaced.
+  const old = await rows(sb.from('coach_changes').update({ deleted: true, updated_at: now }).eq('workout_id', workoutId).eq('deleted', false).select());
+  const fresh = outcomes.filter((o) => o.kind !== 'auto').map((o) => ({
+    id: newId(), workout_id: workoutId, routine_item_id: o.item_id, exercise_id: o.exercise_id, kind: o.kind,
+    from_kg: o.kind === 'applied' ? o.from_kg : null, to_kg: o.kind === 'applied' ? o.to_kg : null,
+    text: o.kind === 'applied' ? o.why : o.kind === 'flag' ? o.text : '', status: 'open', created_at: now, updated_at: now,
+  }));
+  const saved = fresh.length ? await rows(sb.from('coach_changes').insert(fresh).select()) : [];
+  const msg = await addCoachMessage(sb, now, lines.length ? `${comment}\n\n**Na próxima vez**\n${lines.join('\n')}` : comment, 'workout', workoutId);
+  return { coach_messages: [msg], coach_changes: [...saved, ...old] };
+}
+
+/** Sunday weekly check. `week` = the Sunday (YYYY-MM-DD) that ends the Monday–Sunday week. */
+async function weekly(sb: Sb, now: string, week: string, targets: any, food?: string) {
+  const existing = await rows(sb.from('coach_messages').select('*').eq('deleted', false).eq('kind', 'weekly').eq('ref_id', week).limit(1));
+  if (existing[0]) return existing[0];
+  const monday = daysBefore(week, 6);
+  const text = await ask({
+    system: system(await snapshot(sb, now.slice(0, 10), targets, food)),
+    output_config: { effort: 'medium' },
+    messages: [{
+      role: 'user',
+      content: `It's my Sunday weekly check for the week ${monday} to ${week}. Look only at that week and compare with the week before:
+- Training: sessions done vs the 4 planned, what progressed, what was skipped or stalled, knee/back scores.
+- Food: the week's kcal total against the weekly budget (7 rest days plus the extra of each training day, as the app gives it) and the average protein on the days I logged (say how many days).
+- Body: this week's weight average vs last week's (and waist if measured), vs the pace the plan aims for.
+- Back: the trend of the morning checks.
+End with the ONE thing to focus on next week. 6–9 short lines, plain text, no headings.`,
+    }],
+  });
+  return addCoachMessage(sb, now, text || 'No weekly check this time.', 'weekly', week);
+}
+
+const BLOCK_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'weeks', 'deload_weeks', 'summary', 'routines'],
+  properties: {
+    name: { type: 'string', description: 'e.g. "Block 3 - Jan 2027"' },
+    weeks: { type: 'integer' },
+    deload_weeks: { type: 'array', items: { type: 'integer' }, description: '1-based cycles (one cycle = one full rotation of the routines) that are deloads' },
+    summary: { type: 'string', description: 'For the athlete, plain text, 4–8 short lines starting with "- ": what changes and why, what stays. No headings.' },
+    routines: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['routine_id', 'title', 'items'],
+        properties: {
+          routine_id: { type: 'string', description: 'The id of the existing routine (keep all 4)' },
+          title: { type: 'string' },
+          items: {
+            type: 'array',
+            description: 'The WHOLE routine in order, including unchanged exercises',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['exercise_id', 'name', 'sets', 'rep_min', 'rep_max', 'duration_s', 'rest_s', 'weight_kg', 'superset', 'note', 'warmups', 'change', 'why'],
+              properties: {
+                exercise_id: { ...nullable('string'), description: 'id from the exercise list; null only for an exercise never done before' },
+                name: { type: 'string', description: 'Exercise name. For a new exercise use the free-exercise-db name when one exists' },
+                sets: { type: 'integer' },
+                rep_min: nullable('integer'),
+                rep_max: nullable('integer'),
+                duration_s: { ...nullable('integer'), description: 'for timed holds only; then reps are null' },
+                rest_s: { type: 'integer', description: '0 = first exercise of a superset' },
+                weight_kg: { ...nullable('number'), description: 'Starting weight, ALWAYS in kg, even for lb machines. null = bodyweight' },
+                superset: { ...nullable('integer'), description: 'same number = same superset (0, 1, …)' },
+                note: { type: 'string' },
+                warmups: { type: 'array', items: { type: 'string' }, description: 'e.g. "40 kg x 8"' },
+                change: { type: 'string', enum: ['same', 'changed', 'new'] },
+                why: { type: 'string', description: 'One short reason when change is not "same", else ""' },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/** End of block: propose the next one as data the app can apply after the athlete approves. */
+async function block(sb: Sb, now: string, targets: any, feedback: string | undefined, food?: string) {
+  const today = now.slice(0, 10);
+  const [exs, routines, items, blocks, prev] = await Promise.all([
+    rows(sb.from('exercises').select('id,name,unit,step_kg,tags').eq('deleted', false).order('name')),
+    rows(sb.from('routines').select('id,title,position').eq('deleted', false).order('position')),
+    rows(sb.from('routine_items').select('*').eq('deleted', false).order('position')),
+    rows(sb.from('blocks').select('*').eq('deleted', false).order('start_date', { ascending: false }).limit(1)),
+    rows(sb.from('block_proposals').select('*').eq('deleted', false).eq('status', 'proposed').order('created_at', { ascending: false }).limit(1)),
+  ]);
+  const b = blocks[0];
+  // Next block starts the day after the current one ends (or next Monday if there is none / it ran over).
+  let start = b ? daysBefore(b.start_date.slice(0, 10), -7 * b.weeks) : '';
+  if (!start || start < today) {
+    const d = new Date(today + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7));
+    start = d.toISOString().slice(0, 10);
+  }
+  const ex: Record<string, any> = Object.fromEntries(exs.map((e: any) => [e.id, e]));
+  const current = routines.map((r: any) => `Routine ${r.id} "${r.title}":\n` + items.filter((i: any) => i.routine_id === r.id).map((i: any) =>
+    `  - ${i.exercise_id} | ${ex[i.exercise_id]?.name ?? '?'} | ${i.sets} sets | reps ${i.rep_min ?? '-'}–${i.rep_max ?? '-'} | ${i.duration_s ? i.duration_s + 's | ' : ''}rest ${i.rest_s}s | weight ${i.weight_kg ?? 'BW'} kg | superset ${i.superset ?? '-'} | warmups ${JSON.stringify(i.warmups ?? [])}${i.note ? ' | ' + i.note : ''}`,
+  ).join('\n')).join('\n');
+  const list = exs.map((e: any) => `${e.id} | ${e.name}${e.unit === 'lb' ? ' (lb machine)' : ''}${(e.tags ?? []).length ? ' | ' + e.tags.join(',') : ''}`).join('\n');
+
+  let ask_ = `The current block ends; propose the NEXT training block, starting ${start}. Do the monthly review from your rules on the data in the snapshot (adherence, knee, back, progression and stalls, bodyweight and waist, weekly sets per muscle), then write the new block.
+- Keep the 4 routines and the rotation. Change only what the data justifies; fewer changes = better.
+- Starting weights: use what the athlete actually lifted last (the snapshot), not the old prescription, then apply progression. weight_kg is ALWAYS kg (the app shows lb for lb machines).
+- Sessions ≤ 55 min including warm-up. Knee and back rules apply.
+
+Current routines (exercise_id | name | prescription):
+${current}
+
+The athlete's exercises (id | name | tags):
+${list}`;
+  if (prev[0]) ask_ += `\n\nYour previous proposal (not approved yet):\n${prev[0].summary}\n${JSON.stringify(prev[0].plan)}`;
+  if (feedback) ask_ += `\n\nThe athlete's feedback on it, to take into account now: "${feedback}"`;
+
+  const res: any = await anthropic.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: system(await snapshot(sb, today, targets, food)),
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: BLOCK_SCHEMA } },
+    messages: [{ role: 'user', content: ask_ }],
+  } as any);
+  const text = res.content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
+  if (res.stop_reason === 'refusal' || !text) throw new Error('The coach could not write a block proposal');
+  const p = JSON.parse(text);
+  // The previous unapproved proposal is replaced by this one.
+  if (prev[0]) await sb.from('block_proposals').update({ status: 'dismissed', updated_at: now }).eq('id', prev[0].id);
+  const { data, error } = await sb.from('block_proposals').insert({
+    id: newId(), name: p.name, start_date: start, weeks: p.weeks, deload_weeks: p.deload_weeks, summary: p.summary,
+    plan: { routines: p.routines }, status: 'proposed', created_at: now, updated_at: now,
+  }).select().single();
+  if (error) throw new Error(error.message);
+  const msg = await addCoachMessage(sb, now, `Next block proposed: ${p.name}, from ${start}.\n${p.summary}`, 'block', data.id);
+  const dismissed = prev[0] ? [{ ...prev[0], status: 'dismissed', updated_at: now }] : [];
+  return { block_proposals: [data, ...dismissed], coach_messages: [msg] };
+}
+
+const MEAL_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'note'],
+  properties: {
+    kcal: { type: 'number' },
+    protein_g: { type: 'number' },
+    carbs_g: { type: 'number' },
+    fat_g: { type: 'number' },
+    note: { type: 'string', description: 'One short line for the athlete: a coaching remark on this meal for their goals (or what you assumed about portions).' },
+  },
+};
+
+async function meal(sb: Sb, uid: string, now: string, mealId: string, photo: string | undefined, targets: any, food?: string) {
+  const m = (await rows(sb.from('meals').select('*').eq('id', mealId)))[0];
+  if (!m) throw new Error('Meal not synced yet');
+  let photoPath = m.photo_path;
+  if (photo) {
+    photoPath = `${uid}/${mealId}.jpg`;
+    const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
+    const { error } = await sb.storage.from('meal-photos').upload(photoPath, bytes, { contentType: 'image/jpeg', upsert: true });
+    if (error) throw new Error('Photo upload: ' + error.message);
+  }
+  const today = await rows(sb.from('meals').select('eaten_at,text,kcal,protein_g').eq('deleted', false).eq('date', m.date).neq('id', mealId).order('eaten_at'));
+  const sofar = today.map((x: any) => `- ${x.eaten_at.slice(11, 16)} ${x.text || '(photo)'}: ${x.kcal ?? '?'} kcal, ${x.protein_g ?? '?'} g P`).join('\n') || '(nothing else logged yet)';
+  const content: any[] = [];
+  if (photo) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } });
+  content.push({
+    type: 'text',
+    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for a 191 cm man when sizes aren't given. Round kcal to 10 and grams to 1.`,
+  });
+  const res: any = await anthropic.beta.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: [{ type: 'text', text: APP + '\n\n' + BRAIN, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: MEAL_SCHEMA } },
+    messages: [{ role: 'user', content }],
+  } as any);
+  const text = res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+  if (res.stop_reason === 'refusal' || !text) throw new Error('The coach could not estimate this meal');
+  const est = JSON.parse(text);
+  const { data, error } = await sb.from('meals').update({
+    kcal: Math.round(est.kcal), protein_g: Math.round(est.protein_g), carbs_g: Math.round(est.carbs_g), fat_g: Math.round(est.fat_g),
+    coach_note: est.note, status: 'estimated', photo_path: photoPath, updated_at: now,
+  }).eq('id', mealId).select().single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const handler = withSupabase({ auth: 'user' }, async (req: Request, ctx: any) => {
+  try {
+    const body = await req.json();
+    const sb = ctx.supabase;
+    const now: string = typeof body.now === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(body.now) ? body.now.slice(0, 19) : new Date().toISOString().slice(0, 19);
+    // The app's own picture of today's food targets and the week so far (src/logic/food.ts foodNote).
+    const food = typeof body.food === 'string' && body.food.trim() ? body.food.slice(0, 1200) : undefined;
+    let result: Record<string, unknown[]>;
+    if (body.action === 'chat') {
+      result = { coach_messages: [await chat(sb, now, body.targets, food)] };
+    } else if (body.action === 'workout') {
+      result = await workout(sb, now, String(body.workout_id), body.targets, food);
+    } else if (body.action === 'weekly') {
+      if (!/^\d{4}-\d\d-\d\d$/.test(String(body.week))) throw new Error('Missing week');
+      result = { coach_messages: [await weekly(sb, now, String(body.week), body.targets, food)] };
+    } else if (body.action === 'block') {
+      result = await block(sb, now, body.targets, typeof body.feedback === 'string' ? body.feedback.slice(0, 2000) : undefined, food);
+    } else if (body.action === 'meal') {
+      const uid = ctx.userClaims?.sub ?? (await sb.auth.getUser()).data.user?.id;
+      result = { meals: [await meal(sb, uid, now, String(body.meal_id), body.photo_base64, body.targets, food)] };
+    } else {
+      return Response.json({ error: 'Unknown action' }, { status: 400, headers: CORS });
+    }
+    return Response.json(result, { headers: CORS });
+  } catch (e) {
+    console.error(e);
+    const msg = e instanceof Anthropic.AuthenticationError ? 'The Claude key is missing or wrong (ANTHROPIC_API_KEY secret)'
+      : e instanceof Anthropic.RateLimitError ? 'The coach is busy or the monthly limit was reached. Try again later.'
+      : e instanceof Anthropic.APIError ? `Claude error ${e.status}`
+      : String((e as Error)?.message ?? e);
+    return Response.json({ error: msg }, { status: 500, headers: CORS });
+  }
+});
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const res = await handler(req);
+  // withSupabase answers auth failures itself; make sure the browser preview can read those too.
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(CORS)) h.set(k, v);
+  return new Response(res.body, { status: res.status, headers: h });
+});
