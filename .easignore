@@ -44,3 +44,9 @@ yarn-error.*
 
 # Personal data never goes to the build servers
 assets/data/seed.json
+
+# personal files (git-ignored too; never uploaded to the build servers)
+CLAUDE.local.md
+scripts/my_data.py
+supabase/functions/coach/brain.ts
+backups/
