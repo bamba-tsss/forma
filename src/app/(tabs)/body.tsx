@@ -11,10 +11,11 @@ import { c, num, space, type } from '../../ui/theme';
 import { useTabBarSpace } from '../../ui/tabBar';
 import { TrendStrip } from '../../ui/TrendStrip';
 
-type Metric = 'weight' | 'waist';
+type Metric = 'weight' | 'waist' | 'chest';
 const META: Record<Metric, { label: string; unit: string; spoken: string; fig: string; pick: (m: Measurement) => number | null }> = {
   weight: { label: 'Peso', unit: 'kg', spoken: 'quilos', fig: 'FIG. 5 · PESO', pick: (m) => m.weight_kg },
   waist: { label: 'Cintura', unit: 'cm', spoken: 'centímetros', fig: 'FIG. 5 · CINTURA', pick: (m) => m.waist_cm },
+  chest: { label: 'Peitoral', unit: 'cm', spoken: 'centímetros', fig: 'FIG. 5 · PEITORAL', pick: (m) => m.chest_cm },
 };
 
 const parseNum = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
@@ -77,7 +78,7 @@ export default function Body() {
   const lo = vals.length ? Math.min(...vals) : 0;
   const hi = vals.length ? Math.max(...vals) : 0;
   const why = hero.current == null
-    ? 'pese-se de manhã, antes de comer'
+    ? (metric === 'weight' ? 'pese-se de manhã, antes de comer' : 'meça de manhã, antes de comer')
     : `${hero.isAvg ? 'média de 7 dias' : 'último registro'}${hero.prev != null ? ` · ${hero.prevName} ${num(hero.prev, m.unit)}` : ''}`;
   const heroLabel = hero.current == null ? `${m.label}, sem registros` : `${m.label}, ${hero.isAvg ? 'média de 7 dias' : 'último registro'} ${num(hero.current, m.spoken)}${hero.prev != null ? `, ${hero.prevName} ${num(hero.prev, m.spoken)}` : ''}`;
 
@@ -99,7 +100,7 @@ export default function Body() {
         <View style={{ gap: 12 }}>
           <KeyGroup
             label="Medida"
-            options={[{ key: 'weight', label: 'Peso' }, { key: 'waist', label: 'Cintura' }]}
+            options={[{ key: 'weight', label: 'Peso' }, { key: 'waist', label: 'Cintura' }, { key: 'chest', label: 'Peitoral' }]}
             value={metric} onChange={(k) => setMetric(k as Metric)}
           />
           <View accessible accessibilityLabel={heroLabel} style={{ gap: 4 }}>
@@ -132,7 +133,7 @@ export default function Body() {
           <View style={{ flexDirection: 'row', gap: space.pairGap }}>
             <Field style={{ flex: 1 }} label="PESO (KG)" accessibilityLabel="Peso em quilos" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
             <Field style={{ flex: 1 }} label="CINTURA (CM)" accessibilityLabel="Cintura em centímetros" value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
-            <Field style={{ flex: 1 }} label="PEITO (CM)" accessibilityLabel="Peito em centímetros" value={chest} onChangeText={setChest} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
+            <Field style={{ flex: 1 }} label="PEITORAL (CM)" accessibilityLabel="Peitoral em centímetros" value={chest} onChangeText={setChest} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
           </View>
           <Key title="Salvar" icon="check" disabled={!canSave} onPress={save} wide />
           {saved ? <LedLabel state="on" live>{saved}</LedLabel> : null}
@@ -168,7 +169,7 @@ export default function Body() {
 
 function RecordRow({ m, onDelete }: { m: Measurement; onDelete: () => void | Promise<void> }) {
   const [armed, setArmed] = useState(false);
-  const values = [m.weight_kg != null ? num(m.weight_kg, 'kg') : null, m.waist_cm != null ? `cintura ${m.waist_cm}` : null, m.chest_cm != null ? `peito ${m.chest_cm}` : null].filter(Boolean).join(' · ');
+  const values = [m.weight_kg != null ? num(m.weight_kg, 'kg') : null, m.waist_cm != null ? `cintura ${num(m.waist_cm, 'cm')}` : null, m.chest_cm != null ? `peitoral ${num(m.chest_cm, 'cm')}` : null].filter(Boolean).join(' · ');
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 4 }}>
       <Text style={[type.label, { color: c.ink }]} maxFontSizeMultiplier={2}>{dayMonth(m.date).toUpperCase()}</Text>
