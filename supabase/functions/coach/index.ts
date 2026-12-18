@@ -160,7 +160,7 @@ async function snapshot(sb: Sb, today: string, targets?: { kcal: number; protein
   }
   out.push('Watch for: pain that wakes the athlete at night, pain down a leg, or a week-over-week rise → tell them to see their doctor sooner. A rising trend also means easier hinges.');
 
-  out.push('\n## Food, last 7 days (the athlete's estimates or yours; "new" = not estimated yet)');
+  out.push(`\n## Food, last 7 days (the athlete's estimates or yours; "new" = not estimated yet)`);
   const days = [...new Set(meals.map((m: any) => m.date))];
   for (const d of days) {
     const dm = meals.filter((m: any) => m.date === d);
