@@ -62,7 +62,7 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   (`db.ts`); a new boolean column must be added there.
 - **No system pop-ups** (`Alert`/`window.confirm`): destructive actions use `ConfirmButton` (`kit.tsx`).
 - **Coach text is Markdown:** render with `Markdown` (`src/ui/Markdown.tsx`); one-line previews use `plain()`.
-- **Back always works:** `_layout.tsx` sets `unstable_settings.initialRouteName = '(tabs)'`.
+- **Back always works:** `_layout.tsx` sets `unstable_settings.anchor = '(tabs)'`.
 - **Sign-out** uses `scope: 'local'` (the default global sign-out revokes the phone's session too).
 - **Keyboard:** edge-to-edge Android doesn't resize for the keyboard: screens with a text box at the bottom
   need `KeyboardAvoidingView behavior="padding"` on both platforms.

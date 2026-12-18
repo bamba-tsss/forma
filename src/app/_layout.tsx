@@ -19,7 +19,7 @@ import { syncConfigured, syncNow } from '../sync';
 import { c, f } from '../ui/theme';
 
 // A deep link or a page reload still opens on top of the tabs, so Back always has somewhere to go.
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = { anchor: '(tabs)' };
 
 function loadSeed(): any {
   // Dev-only local history; empty in real builds (see metro.config.js).
