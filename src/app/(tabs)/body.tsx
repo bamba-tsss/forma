@@ -1,170 +1,181 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { newId, softDelete, todayIso, upsert } from '../../db';
 import { backChecks, measurements } from '../../data';
-import { backTrend, stiffnessLabel } from '../../logic/back';
 import type { BackCheck, Measurement } from '../../logic/types';
-import { Button, Card, IconButton, Label, Row, ScreenHeader } from '../../ui/kit';
-import { c, m3, r, sp, t } from '../../ui/theme';
+import { BackCheckCard } from '../../ui/BackCheckCard';
+import { dayMonth } from '../../ui/dates';
+import { ConfirmKey, Field, Key, KeyGroup, LedLabel, Module, ModuleHeader, ScreenHeader, Seam } from '../../ui/kit';
+import { c, num, space, type } from '../../ui/theme';
+import { useTabBarSpace } from '../../ui/tabBar';
+import { TrendStrip } from '../../ui/TrendStrip';
 
-function Field({ label, value, onChange, unit }: { label: string; value: string; onChange: (v: string) => void; unit: string }) {
-  return (
-    <View style={{ flex: 1, gap: 4 }}>
-      <Text style={t.small}>{label}</Text>
-      <Row style={{ backgroundColor: m3.surfaceContainerHighest, borderRadius: r.lg, paddingHorizontal: sp(3) }}>
-        <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={c.faint}
-          style={{ flex: 1, color: c.text, fontSize: 22, fontFamily: t.num.fontFamily, paddingVertical: sp(2) }} />
-        <Text style={t.small}>{unit}</Text>
-      </Row>
-    </View>
-  );
-}
+type Metric = 'weight' | 'waist';
+const META: Record<Metric, { label: string; unit: string; spoken: string; fig: string; pick: (m: Measurement) => number | null }> = {
+  weight: { label: 'Peso', unit: 'kg', spoken: 'quilos', fig: 'FIG. 5 · PESO', pick: (m) => m.weight_kg },
+  waist: { label: 'Cintura', unit: 'cm', spoken: 'centímetros', fig: 'FIG. 5 · CINTURA', pick: (m) => m.waist_cm },
+};
 
-/** Tiny bar chart, no library needed. */
-function Trend({ points, unit }: { points: { label: string; v: number }[]; unit: string }) {
-  if (points.length < 2) return null;
-  const vals = points.map((p) => p.v);
-  const min = Math.min(...vals) - 0.5;
-  const max = Math.max(...vals) + 0.5;
-  return (
-    <View style={{ gap: 4 }}>
-      <Row style={{ alignItems: 'flex-end', height: 80, gap: 3 }}>
-        {points.map((p, i) => (
-          <View key={i} style={{ flex: 1, height: `${((p.v - min) / (max - min)) * 100}%`, minHeight: 4, backgroundColor: i === points.length - 1 ? m3.primary : m3.surfaceContainerHighest, borderRadius: 6, boxShadow: i === points.length - 1 ? '0px 0px 14px 0px rgba(245,158,11,0.35)' : undefined }} />
-        ))}
-      </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={t.small}>{points[0].label}</Text>
-        <Text style={t.small}>{min.toFixed(1)}–{max.toFixed(1)} {unit}</Text>
-        <Text style={t.small}>{points[points.length - 1].label}</Text>
-      </Row>
-    </View>
-  );
-}
-
-/** Back checks: the 7-day verdict, pain per day for 3 weeks (fixed 0–10 scale), then the list. */
-function BackHistory({ checks }: { checks: BackCheck[] }) {
-  if (!checks.length) return null;
-  const today = todayIso();
-  const tr = backTrend(checks, today);
-  const days = Array.from({ length: 21 }, (_, i) => {
-    const d = new Date(today + 'T12:00:00');
-    d.setDate(d.getDate() - (20 - i));
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return checks.find((x) => x.date === iso) ?? null;
-  });
-  const col = (p: number) => (p <= 3 ? c.good : p <= 5 ? c.warn : c.bad);
-  return (
-    <Card>
-      <Label icon="accessibility_new">Lombar (EA) · últimas 3 semanas</Label>
-      <Text style={[t.small, { color: { good: c.good, warn: c.warn, bad: c.bad, none: c.muted }[tr.tone] }]}>{tr.text}</Text>
-      <Row style={{ alignItems: 'flex-end', height: 64, gap: 3 }}>
-        {days.map((x, i) => (
-          <View key={i} style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}>
-            {x?.pain != null ? <View style={{ height: `${Math.max(6, x.pain * 10)}%`, backgroundColor: col(x.pain), borderRadius: 3 }} /> : <View style={{ height: 2, backgroundColor: c.line }} />}
-            {x?.night_pain ? <View style={{ position: 'absolute', top: 0, alignSelf: 'center', width: 5, height: 5, borderRadius: 3, backgroundColor: c.bad }} /> : null}
-          </View>
-        ))}
-      </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={t.small}>há 3 semanas</Text>
-        <Text style={t.small}>dor 0–10 · ponto vermelho = acordou à noite</Text>
-        <Text style={t.small}>hoje</Text>
-      </Row>
-      {checks.slice(0, 7).map((x) => (
-        <Row key={x.id} style={{ justifyContent: 'space-between' }}>
-          <Text style={t.small}>{x.date}</Text>
-          <Text style={[t.body, { flex: 1, textAlign: 'right' }]}>
-            {x.pain != null ? `${x.pain}/10` : '—'} · rigidez {stiffnessLabel(x.stiffness_min)}{x.night_pain ? ' · noite' : ''}
-          </Text>
-        </Row>
-      ))}
-    </Card>
-  );
-}
-
-const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
+const parseNum = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shiftDay = (iso: string, by: number) => {
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + by);
+  return isoOf(d);
+};
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 export default function Body() {
+  const tabSpace = useTabBarSpace();
   const [list, setList] = useState<Measurement[]>([]);
   const [date, setDate] = useState(todayIso());
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
   const [chest, setChest] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
-
+  const [metric, setMetric] = useState<Metric>('weight');
+  const [loaded, setLoaded] = useState(false);
   const [back, setBack] = useState<BackCheck[]>([]);
-  const load = useCallback(() => { measurements().then(setList); backChecks(60).then(setBack); }, []);
+
+  const load = useCallback(() => {
+    measurements().then((l) => { setList(l); setLoaded(true); });
+    backChecks(60).then(setBack);
+  }, []);
   useFocusEffect(load);
 
+  const today = todayIso();
   const save = async () => {
     if (!weight && !waist && !chest) return;
     const existing = list.find((m) => m.date === date);
     await upsert('measurements', {
       id: existing?.id ?? newId(), date,
-      weight_kg: num(weight) ?? existing?.weight_kg ?? null,
-      waist_cm: num(waist) ?? existing?.waist_cm ?? null,
-      chest_cm: num(chest) ?? existing?.chest_cm ?? null,
+      weight_kg: parseNum(weight) ?? existing?.weight_kg ?? null,
+      waist_cm: parseNum(waist) ?? existing?.waist_cm ?? null,
+      chest_cm: parseNum(chest) ?? existing?.chest_cm ?? null,
       note: existing?.note ?? '',
     });
     setWeight(''); setWaist(''); setChest('');
-    setSaved(`Salvo para ${date}`);
+    setSaved(`Salvo para ${dayMonth(date)}`);
     load();
   };
 
-  const weights = list.filter((m) => m.weight_kg != null).slice(0, 20).reverse().map((m) => ({ label: m.date.slice(5), v: m.weight_kg! }));
-  const waists = list.filter((m) => m.waist_cm != null).slice(0, 20).reverse().map((m) => ({ label: m.date.slice(5), v: m.waist_cm! }));
-  const month = (prefix: string) => {
-    const ws = list.filter((m) => m.date.startsWith(prefix) && m.weight_kg != null).map((m) => m.weight_kg!);
-    return ws.length ? (ws.reduce((a, b) => a + b, 0) / ws.length).toFixed(1) : null;
-  };
-  const thisMonth = todayIso().slice(0, 7);
-  const d = new Date(); d.setMonth(d.getMonth() - 1);
-  const lastMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const m = META[metric];
+  const hero = useMemo(() => {
+    const pts = list.filter((x) => m.pick(x) != null).slice(0, 20).reverse().map((x) => ({ date: x.date, v: m.pick(x)! }));
+    const since = shiftDay(today, -6);
+    const week = pts.filter((p) => p.date >= since).map((p) => p.v);
+    const current = avg(week) ?? (pts.length ? pts[pts.length - 1].v : null);
+    const d = new Date(today + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() - 1);
+    const prefix = isoOf(d).slice(0, 7);
+    const prev = avg(list.filter((x) => x.date.startsWith(prefix) && m.pick(x) != null).map((x) => m.pick(x)!));
+    return { pts, current, prev, prevName: MONTHS[d.getMonth()], isAvg: week.length > 1 };
+  }, [list, m, today]);
+
+  const vals = hero.pts.map((p) => p.v);
+  const lo = vals.length ? Math.min(...vals) : 0;
+  const hi = vals.length ? Math.max(...vals) : 0;
+  const why = hero.current == null
+    ? 'pese-se de manhã, antes de comer'
+    : `${hero.isAvg ? 'média de 7 dias' : 'último registro'}${hero.prev != null ? ` · ${hero.prevName} ${num(hero.prev, m.unit)}` : ''}`;
+  const heroLabel = hero.current == null ? `${m.label}, sem registros` : `${m.label}, ${hero.isAvg ? 'média de 7 dias' : 'último registro'} ${num(hero.current, m.spoken)}${hero.prev != null ? `, ${hero.prevName} ${num(hero.prev, m.spoken)}` : ''}`;
+
+  // Back check strip: pain per day for 3 weeks on a fixed 0–10 scale.
+  const days = Array.from({ length: 21 }, (_, i) => {
+    const iso = shiftDay(today, i - 20);
+    return back.find((x) => x.date === iso) ?? null;
+  });
+  const pains = days.map((x) => x?.pain ?? null);
+  const nights = days.flatMap((x, i) => (x?.night_pain ? [i] : []));
+
+  const canSave = Boolean(weight || waist || chest);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: sp(5), paddingBottom: sp(10), gap: sp(4) }} keyboardShouldPersistTaps="handled">
-      <ScreenHeader title="Corpo" sub="Peso, cintura e sua lombar" />
-      <Card kind="high">
-        <Label icon="edit_note">Registro · de manhã, depois do banheiro, antes de comer</Label>
-        <Row>
-          <Text style={t.small}>Data</Text>
-          <TextInput value={date} onChangeText={setDate} style={{ color: c.text, fontSize: 16, flex: 1 }} />
-        </Row>
-        <Row>
-          <Field label="Peso" value={weight} onChange={setWeight} unit="kg" />
-          <Field label="Cintura (umbigo)" value={waist} onChange={setWaist} unit="cm" />
-          <Field label="Peito" value={chest} onChange={setChest} unit="cm" />
-        </Row>
-        <Button title="Salvar" icon="check" onPress={save} />
-        {saved ? <Text style={[t.small, { color: c.good }]}>{saved}</Text> : null}
-      </Card>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.margin, paddingBottom: tabSpace, gap: space.gap }} keyboardShouldPersistTaps="handled">
+        <ScreenHeader kicker="04 Corpo" title="Corpo" />
 
-      <Card>
-        <Label icon="scale">Peso</Label>
-        <Text style={t.small}>Média do mês: {month(thisMonth) ?? '—'} kg (mês passado {month(lastMonth) ?? '—'} kg)</Text>
-        <Trend points={weights} unit="kg" />
-      </Card>
-      <Card>
-        <Label icon="straighten">Cintura</Label>
-        <Trend points={waists} unit="cm" />
-      </Card>
+        <View style={{ gap: 12 }}>
+          <KeyGroup
+            label="Medida"
+            options={[{ key: 'weight', label: 'Peso' }, { key: 'waist', label: 'Cintura' }]}
+            value={metric} onChange={(k) => setMetric(k as Metric)}
+          />
+          <View accessible accessibilityLabel={heroLabel} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={type.stat} maxFontSizeMultiplier={1.3}>{hero.current != null ? num(hero.current, undefined) : '—'}</Text>
+              <Text style={type.data} maxFontSizeMultiplier={1.5}>{m.unit.toUpperCase()}</Text>
+            </View>
+            <Text style={type.small}>{why}</Text>
+          </View>
+          {hero.pts.length ? (
+            <TrendStrip
+              values={vals}
+              startLabel={dayMonth(hero.pts[0].date).toUpperCase()}
+              middleLabel={hero.pts.length > 1 ? `${num(lo, undefined)}–${num(hi, undefined)} ${m.unit.toUpperCase()}` : undefined}
+              endLabel={hero.pts[hero.pts.length - 1].date === today ? 'HOJE' : dayMonth(hero.pts[hero.pts.length - 1].date).toUpperCase()}
+              caption={m.fig}
+            />
+          ) : null}
+        </View>
 
-      <BackHistory checks={back} />
-
-      <Card>
-        <Label icon="history">Todos os registros</Label>
-        {list.map((m) => (
-          <Row key={m.id} style={{ justifyContent: 'space-between' }}>
-            <Text style={t.small}>{m.date}</Text>
-            <Text style={[t.body, { flex: 1, textAlign: 'right' }]}>
-              {[m.weight_kg != null ? `${m.weight_kg} kg` : null, m.waist_cm != null ? `cintura ${m.waist_cm}` : null, m.chest_cm != null ? `peito ${m.chest_cm}` : null].filter(Boolean).join(' · ')}
+        <Module style={{ gap: 16 }}>
+          <ModuleHeader title="Registro · de manhã, antes de comer" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.pairGap }}>
+            <Key variant="icon" icon="chevron_left" label="Dia anterior" onPress={() => setDate(shiftDay(date, -1))} />
+            <Text style={[type.body, { flex: 1, textAlign: 'center' }]} maxFontSizeMultiplier={2}>
+              {date === today ? `Hoje, ${dayMonth(date)}` : dayMonth(date)}
             </Text>
-            <IconButton name="close" label="Apagar registro" size={32} kind="standard" onPress={async () => { await softDelete('measurements', m.id); load(); }} />
-          </Row>
-        ))}
-      </Card>
-    </ScrollView>
+            <Key variant="icon" icon="chevron_right" label="Próximo dia" disabled={date >= today} onPress={() => setDate(shiftDay(date, 1))} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: space.pairGap }}>
+            <Field style={{ flex: 1 }} label="PESO (KG)" accessibilityLabel="Peso em quilos" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
+            <Field style={{ flex: 1 }} label="CINTURA (CM)" accessibilityLabel="Cintura em centímetros" value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
+            <Field style={{ flex: 1 }} label="PEITO (CM)" accessibilityLabel="Peito em centímetros" value={chest} onChangeText={setChest} keyboardType="decimal-pad" placeholder="—" inputStyle={type.data} />
+          </View>
+          <Key title="Salvar" icon="check" disabled={!canSave} onPress={save} wide />
+          {saved ? <LedLabel state="on" live>{saved}</LedLabel> : null}
+        </Module>
+
+        <BackCheckCard checks={back} onSaved={load} />
+
+        {back.length ? (
+          <Module style={{ gap: 12 }}>
+            <ModuleHeader title="Costas · últimas 3 semanas" />
+            <TrendStrip
+              values={pains} min={0} max={10} highlight={5} color={c.back} marks={nights} height={64}
+              startLabel="HÁ 3 SEMANAS" middleLabel="DOR 0–10 · PONTO VERMELHO = ACORDOU À NOITE" endLabel="HOJE"
+            />
+          </Module>
+        ) : null}
+
+        {loaded && list.length ? (
+          <Module style={{ gap: 4 }}>
+            <ModuleHeader title="Todos os registros" />
+            {list.map((x, i) => (
+              <View key={x.id}>
+                {i ? <Seam /> : null}
+                <RecordRow m={x} onDelete={async () => { await softDelete('measurements', x.id); load(); }} />
+              </View>
+            ))}
+          </Module>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function RecordRow({ m, onDelete }: { m: Measurement; onDelete: () => void | Promise<void> }) {
+  const [armed, setArmed] = useState(false);
+  const values = [m.weight_kg != null ? num(m.weight_kg, 'kg') : null, m.waist_cm != null ? `cintura ${m.waist_cm}` : null, m.chest_cm != null ? `peito ${m.chest_cm}` : null].filter(Boolean).join(' · ');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 4 }}>
+      <Text style={[type.label, { color: c.ink }]} maxFontSizeMultiplier={2}>{dayMonth(m.date).toUpperCase()}</Text>
+      <Text style={[type.small, { flex: 1, color: c.ink, textAlign: 'right' }]} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">
+        {armed ? 'Toque de novo para apagar' : values}
+      </Text>
+      <ConfirmKey icon="close" label="Apagar registro" confirmTitle="Toque de novo para apagar" onArmedChange={setArmed} onConfirm={onDelete} />
+    </View>
   );
 }

@@ -1,121 +1,157 @@
-import { Easing, type ColorValue } from 'react-native';
+import { Easing, type TextStyle } from 'react-native';
 
 /**
- * "Minimal dark" (GSP style preset, chosen 16 Dec 2026; see .design/branding/_style-minimal-dark/).
- * Three slate layers (#0A0A0F → #12121A → #1A1A24) and one warm amber accent. The role names are
- * still the Material 3 ones so every screen keeps working; the wallpaper colors (Material You) are off.
+ * Forma: "white objects on white" (.design/branding/forma/patterns/STYLE.md, forma.yml).
+ * Light only. One light from the top-left: modules raise, keys sink, wells recess.
+ * Colour only as small parts (a knob, a key face, an LED, a meter fill), one job each.
+ * Shadows follow the approved prototype (prototype/index.html: --raised, --lifted, --sunk).
  */
-const AMBER = {
-  primary: '#F59E0B',
-  onPrimary: '#0A0A0F',
-  primaryContainer: '#2A1F0C', // amber ~15% over the base layer
-  onPrimaryContainer: '#FCEBD0', // warm white: amber stays for accents, not for text blocks
-  primaryFixed: '#FBBF24',
-  secondary: '#A1A1AA',
-  secondaryContainer: '#22222D',
-  onSecondaryContainer: '#FAFAFA',
-  tertiary: '#D9BE94', // warm sand: warm-ups, a quieter cousin of amber
-  tertiaryContainer: '#2A2419',
-  onTertiaryContainer: '#F0DDBE',
-  error: '#F87171',
-  onError: '#0A0A0F',
-  errorContainer: '#3A1618',
-  onErrorContainer: '#FCA5A5',
-  surface: '#0A0A0F', // deep
-  surfaceContainerLowest: '#07070B',
-  surfaceContainerLow: '#0F0F15',
-  surfaceContainer: '#12121A', // base
-  surfaceContainerHigh: '#1A1A24', // elevated
-  surfaceContainerHighest: '#22222D',
-  surfaceBright: '#2A2A36',
-  onSurface: '#FAFAFA',
-  onSurfaceVariant: '#A1A1AA',
-  outline: '#71717A',
-  outlineVariant: 'rgba(255,255,255,0.08)',
-  inverseSurface: '#FAFAFA',
-  inverseOnSurface: '#12121A',
-  scrim: 'rgba(0,0,0,0.6)',
-  // status colors: the only saturated colors besides amber
-  good: '#4ADE80',
-  warn: '#FB923C',
-  warnContainer: '#1C1511',
-  onWarnContainer: '#FDBA74',
-};
 
-type Role = keyof typeof AMBER;
-export const m3: Record<Role, ColorValue> = AMBER;
-/** Kept for older call sites: the palette no longer follows the wallpaper. */
-export const dynamicColors = false;
+// ---- colour ----
+const palette = {
+  // material
+  ground: '#F2F2F0', // screen background
+  object: '#F7F7F5', // modules, keys, knobs
+  highlight: '#FFFFFF', // 1 dp top bevel, specular
+  well: '#E9E9E6', // sunken: inputs, tracks, photo windows, active set row
+  seam: '#DCDCD8', // lines inside one module; never text
+  // ink
+  ink: '#141416', // text, icons, every legend on colour
+  ink2: '#55555A', // secondary text, why lines, labels
+  ink3: '#68686D', // lightest text grey (AA on the well)
+  // signal: ONE "press this next" object per screen; legend always ink
+  signal: '#FF5A1F',
+  signalInk: '#B4400F', // the dial's current tick and the meter's "now" tick only
+  // one colour, one job
+  setGreen: '#1FA463', // green dome only
+  setGreenMark: '#1A9558', // done key face, goal LED
+  edge: '#75757A', // 1 dp boundary of input wells (Field, NumberField, search, Switch track)
+  food: '#FFC21A', // food knob, meter fill
+  back: '#2E7CF6', // back-check knob / LED
+  alert: '#D7261E', // red LED only (filled = red flag, ring = caution); never text on it
+  alertText: '#A81F18', // only if red text is unavoidable
+  // coach light
+  coachWarm: '#FFD9C7',
+  coachCool: '#E4E3F2',
+  coachDeep: '#C9C6F0',
+  coachPeach: '#FFB896',
+  coachBase: '#F1EFF6',
+  // overlays (faded ink, never black)
+  scrim: 'rgba(20,20,22,0.32)',
+  scrimStrong: 'rgba(20,20,22,0.5)',
+} as const;
 
-/** Hairlines and glows (minimal-dark: borders ≤ 15% white, glow instead of shadows). */
-export const line = { soft: 'rgba(255,255,255,0.06)', mid: 'rgba(255,255,255,0.10)', strong: 'rgba(255,255,255,0.15)', amber: 'rgba(245,158,11,0.28)' };
-export const glow = {
-  button: '0px 0px 20px 0px rgba(245,158,11,0.28)',
-  buttonPressed: '0px 0px 12px 0px rgba(245,158,11,0.16)',
-  card: '0px 0px 28px 0px rgba(245,158,11,0.10)',
-};
-/** Amber ambient orb behind the top of a screen (RN backgroundImage, no native module). */
-export const orb = 'radial-gradient(ellipse 120% 70% at 50% 0%, rgba(245,158,11,0.11) 0%, rgba(245,158,11,0.035) 45%, rgba(10,10,15,0) 75%)';
-
-/** Short names used across the screens (kept from v1 so every screen picks up the new scheme). */
 export const c = {
-  bg: m3.surface,
-  card: m3.surfaceContainer,
-  cardHi: m3.surfaceContainerHighest,
-  line: m3.outlineVariant,
-  text: m3.onSurface,
-  muted: m3.onSurfaceVariant,
-  faint: m3.outline,
-  accent: m3.primary,
-  accentInk: m3.onPrimary,
-  warn: m3.warn,
-  bad: m3.error,
-  good: m3.good,
-};
+  ...palette,
+} as const;
 
-/** Shape scale: soft rounded, not pills (minimal-dark: sm 8, md 12, lg 16). */
-export const r = { xs: 4, sm: 8, md: 12, lg: 16, xl: 16, xxl: 24, full: 999 };
+// ---- depth: RN boxShadow strings (new architecture; inset renders on Android 10+) ----
+export const depth = {
+  /** Module (card) at rest. Prototype --lifted. */
+  raised: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(20,20,22,0.05), 0px 10px 24px -12px rgba(20,20,22,0.22)',
+  /** Key / knob at rest. Prototype --raised. */
+  key: 'inset 0px 1px 0px #FFFFFF, 0px 1px 1px rgba(20,20,22,0.08), 0px 4px 10px -4px rgba(20,20,22,0.24)',
+  /** Pressed key: the shadow nearly gone (plus translateY 1). */
+  keyDown: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(20,20,22,0.12)',
+  /** Floating frame objects: the tab pill, the coach button. */
+  lifted: 'inset 0px 1px 0px #FFFFFF, 0px 1px 2px rgba(20,20,22,0.05), 0px 10px 24px -12px rgba(20,20,22,0.22)',
+  /** Bottom sheet: light from above, shadow cast upward onto the content. */
+  sheet: 'inset 0px 1px 0px #FFFFFF, 0px -10px 30px -10px rgba(20,20,22,0.30)',
+  /** Sunken: inputs, tracks, photo windows, selected keys. Prototype --sunk. */
+  well: 'inset 0px 1px 3px rgba(20,20,22,0.16), inset 0px -1px 0px rgba(255,255,255,0.9)',
+  /** LED dot: inner highlight, never an outer glow. */
+  led: 'inset 0px 1px 1px rgba(255,255,255,0.5)',
+  /** Domed knob (larger round objects): soft drop under the dome. */
+  dome: '0px 6px 12px -4px rgba(20,20,22,0.45), inset 0px 1px 0px rgba(255,255,255,0.5)',
+} as const;
+
+// ---- domes: radial light on round objects only (RN backgroundImage), light at top-left ----
+export const dome = {
+  white: 'radial-gradient(circle at 34% 28%, #FFFFFF 0%, #F7F7F5 38%, #E6E6E2 100%)',
+  signal: 'radial-gradient(circle at 34% 28%, #FF8E5C 0%, #FF5A1F 52%, #E04B12 100%)',
+  food: 'radial-gradient(circle at 34% 28%, #FFD866 0%, #FFC21A 50%, #E8AD08 100%)',
+  back: 'radial-gradient(circle at 34% 28%, #74A9FE 0%, #2E7CF6 50%, #2369D6 100%)',
+  green: 'radial-gradient(circle at 34% 28%, #5AC285 0%, #1FA463 50%, #048D52 100%)',
+} as const;
+
+// ---- shape ----
+export const r = {
+  xs: 4,
+  well: 10, // inputs, chips, tracks
+  key: 14, // keys, photo wells
+  module: 20, // modules (cards)
+  sheet: 28, // bottom sheet top corners
+  full: 999, // knobs, LEDs, sphere
+} as const;
+
+// ---- spacing (4 dp base) ----
 export const sp = (n: number) => n * 4;
+export const space = {
+  margin: 24, // screen sides (364 dp content at 412)
+  module: 20, // module padding
+  gap: 16, // between modules
+  keyGap: 8, // between unrelated keys
+  pairGap: 12, // between paired keys (− / +), the user, 18 Dec: keys never shrink
+  row: 12, // between rows inside a module
+  touch: 48, // min target
+  touchWorkout: 56, // min target on the workout screen and its sheets
+} as const;
 
-/**
- * Fonts (loaded in src/app/_layout.tsx). Custom fonts carry their weight in the family name:
- * use these instead of fontWeight, or Android fakes the bold from the regular file.
- */
+// ---- fonts: one family per weight, NEVER fontWeight. No monospace anywhere. ----
+const fam = {
+  light: 'HankenGrotesk_300Light', // titles >= 20 dp only
+  text: 'HankenGrotesk_400Regular',
+  medium: 'HankenGrotesk_500Medium',
+  num: 'IBMPlexSansCondensed_400Regular', // always uppercase
+  label: 'IBMPlexSansCondensed_500Medium', // always uppercase
+} as const;
 export const f = {
-  display: 'SpaceGrotesk_600SemiBold',
-  displayBold: 'SpaceGrotesk_700Bold',
-  body: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  mono: 'JetBrainsMono_500Medium',
-};
+  ...fam,
+} as const;
 
-/** Type scale: Space Grotesk for headlines and numbers, Inter for text, JetBrains Mono for micro-labels. */
-export const t = {
-  display: { fontFamily: f.displayBold, fontSize: 44, lineHeight: 50, color: m3.onSurface, letterSpacing: -1.2 },
-  h1: { fontFamily: f.display, fontSize: 32, lineHeight: 38, color: m3.onSurface, letterSpacing: -0.8 },
-  h2: { fontFamily: f.display, fontSize: 24, lineHeight: 30, color: m3.onSurface, letterSpacing: -0.5 },
-  title: { fontFamily: f.display, fontSize: 21, lineHeight: 26, color: m3.onSurface, letterSpacing: -0.4 },
-  h3: { fontFamily: f.semibold, fontSize: 16, lineHeight: 22, color: m3.onSurface, letterSpacing: -0.1 },
-  body: { fontFamily: f.body, fontSize: 16, lineHeight: 24, color: m3.onSurface },
-  small: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: m3.onSurfaceVariant },
-  label: { fontFamily: f.semibold, fontSize: 14, lineHeight: 20, color: m3.onSurface },
-  tiny: { fontFamily: f.mono, fontSize: 11, lineHeight: 16, color: m3.onSurfaceVariant, letterSpacing: 0.6 },
-  /** Figures (weights, reps, kcal, timers): geometric and tabular. */
-  num: { fontFamily: f.displayBold, color: m3.onSurface, fontVariant: ['tabular-nums' as const] },
-};
+// ---- type scale (ratio 1.333, base 16). Plex styles carry textTransform: 'uppercase'. ----
+const base: TextStyle = { includeFontPadding: false, color: palette.ink };
+const caps: TextStyle = { textTransform: 'uppercase' };
+export const type = {
+  timer: { ...base, ...caps, fontFamily: fam.num, fontSize: 120, lineHeight: 112, letterSpacing: -2 },
+  hero: { ...base, ...caps, fontFamily: fam.num, fontSize: 90, lineHeight: 84, letterSpacing: -1.5 },
+  stat: { ...base, ...caps, fontFamily: fam.num, fontSize: 50, lineHeight: 48, letterSpacing: -0.5 },
+  data: { ...base, ...caps, fontFamily: fam.label, fontSize: 28, lineHeight: 32, letterSpacing: 0 },
+  title: { ...base, fontFamily: fam.light, fontSize: 38, lineHeight: 44, letterSpacing: -0.6 },
+  heading: { ...base, fontFamily: fam.text, fontSize: 21, lineHeight: 28, letterSpacing: -0.2 },
+  body: { ...base, fontFamily: fam.text, fontSize: 16, lineHeight: 24 },
+  button: { ...base, fontFamily: fam.medium, fontSize: 16, lineHeight: 20, letterSpacing: 0.1 },
+  small: { ...base, fontFamily: fam.text, fontSize: 14, lineHeight: 20, letterSpacing: 0.1, color: palette.ink2 },
+  label: { ...base, ...caps, fontFamily: fam.label, fontSize: 12, lineHeight: 16, letterSpacing: 1, color: palette.ink2 },
+  /** Short codes on keys (S1, W1, +2,5 KG): Plex Medium caps at 16, tracking 0.04 em. */
+  code: { ...base, ...caps, fontFamily: fam.label, fontSize: 16, lineHeight: 20, letterSpacing: 0.6 },
+  nav: { ...base, fontFamily: fam.text, fontSize: 12, lineHeight: 16, letterSpacing: 0.2, color: palette.ink2 },
+} satisfies Record<string, TextStyle>;
 
-/** Motion tokens (transitions.dev scale), in ms. Match on usage, not on the number. */
+/** maxFontSizeMultiplier per style (pass as a prop on <Text>). Containers use minHeight, never height. */
+export const fontScale = { body: 2.0, label: 2.0, data: 1.5, stat: 1.3, hero: 2.0, timer: 2.0, restTime: 2.0, workoutTitle: 1.3, strip: 1.5 } as const;
+
+
+// ---- motion (transitions.dev scale, no bounce) ----
 export const motion = {
-  quick: 150, // text swap, close
-  fast: 250, // icon swap, open, tab/page slide
-  medium: 350, // panel/toast close, fade-out of an effect
-  slow: 400, // panel open, content reveal, progress fill
-  verySlow: 500, // emphasis: success check, badge
+  press: 90, // key press-in
+  fast: 150, // key release, text swap, photo cross-fade, LED on, scrim fade
+  normal: 250, // done key face fill, sheet rise, tab/page slide
+  medium: 350, // effect fade-out (coach light out)
+  slow: 400, // meter fill, content reveal
+  emphasis: 500, // coach light in
+  coachTurn: 4000, // coach sphere light, one turn while busy (STYLE.md)
+  coachDrift: 9000, // coach button: the light drifts slowly at rest (the user, 18 Dec)
+  coachBusy: 2200, // coach button: faster turn while the coach answers (prototype)
   smoothOut: Easing.bezier(0.22, 1, 0.36, 1),
-  bounce: Easing.bezier(0.34, 1.36, 0.64, 1),
   easeOut: Easing.out(Easing.cubic),
-  /** Critically damped spring (minimal-dark: no bounce). */
+  linear: Easing.linear,
+  /** Critically damped spring. */
   spring: { damping: 30, stiffness: 420, mass: 1 },
 };
+
+/** pt-BR numbers with a no-break space before the unit: num(72.5, 'kg') → '72,5 kg' (caps via the style). */
+export const num = (v: number, unit?: string, digits = 1) =>
+  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits }).format(v) + (unit ? '\u00A0' + unit : '');
+
+// ---------------------------------------------------------------------------------------------

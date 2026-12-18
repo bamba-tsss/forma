@@ -1,34 +1,58 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { nowIso, todayIso } from '../../db';
 import { estimateMinutes } from '../../logic/progression';
 import { dueWeek } from '../../logic/blocks';
+import { backTrend } from '../../logic/back';
 import type { BackCheck, BlockProposal, CoachMessage, Measurement, Routine, Workout } from '../../logic/types';
 import { fmtDuration, fmtWeight } from '../../logic/units';
 import { backChecks, measurements, nextRoutine, openProposal, openWorkout, planFor, routines, startWorkout, lastFinishedWorkout, type Plan } from '../../data';
 import { askBlockProposal, askWeeklyCheck, foodPlan, latestWorkoutComment, mealsOn, weeklyCheck } from '../../coach';
 import { currentEmail, syncConfigured } from '../../sync';
 import { totals, type DayPlan, type Totals } from '../../logic/food';
-import { DayTypeRow } from '../../ui/DayTypeRow';
-import { Avatar, Badge, Bar, Button, ButtonGroup, Card, Label, Row, ScreenHeader } from '../../ui/kit';
+import { Key, KeyGroup, Led, Module, ModuleHeader, ScreenHeader, Seam, Sheet, StatusModule, StatusRow } from '../../ui/kit';
 import { Icon } from '../../ui/Icon';
 import { BackCheckCard } from '../../ui/BackCheckCard';
+import { CoachSphere } from '../../ui/CoachSphere';
+import { PlateHero } from '../../ui/PlateHero';
 import { plain } from '../../ui/Markdown';
-import { c, m3, sp, t } from '../../ui/theme';
+import { c, num, space, type } from '../../ui/theme';
+import { useTabBarSpace } from '../../ui/tabBar';
 import { SwapText, ThinkingStates } from '../../ui/motion';
-import { longDate, shortDate as niceDate } from '../../ui/dates';
+import { longDate } from '../../ui/dates';
+import { setCoachUnread, withCoachBusy } from '../../ui/coachState';
 
 /** One weekly check request at a time, even if Today is opened again meanwhile. */
 const weeklyInFlight = new Set<string>();
 const short = (title: string) => title.replace(/^\d+ - /, '');
-/** "1 - Lower A - Hinge" → "Lower A" (fits a segment). */
+/** "1 - Lower A - Hinge" → "Lower A" (fits a key). */
 const tag = (title: string) => short(title).split(' - ')[0];
+/** "Quinta-feira, 18 de dezembro" → "Quinta, 18 dez". */
+const headerDate = (d: Date) => longDate(d).replace('-feira', '').replace(/ de (\S{3})\S*$/, ' $1');
+/** "2026-12-16…" → "16 dez". */
+const dm = (iso: string) => longDate(iso).split(', ')[1]?.replace(/ de (\S{3})\S*$/, ' $1') ?? iso.slice(0, 10);
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const thou = (v: number) => num(Math.round(v), undefined, 0);
+/** First sentence of a coach text, for a one-line status row. */
+const firstSentence = (md: string) => {
+  const p = plain(md).replace(/\s+/g, ' ').trim();
+  const m = p.match(/^.*?[.!?](?=\s|$)/);
+  return (m ? m[0] : p).trim();
+};
+const PREVIEW_MAX = 6;
+
+type Row = { key: string; lead: ReactNode; line: ReactNode; readout?: string; onPress?: () => void; a11y: string; lines?: number };
 
 export default function Today() {
+  const tabSpace = useTabBarSpace();
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState(false);
   const [all, setAll] = useState<Routine[]>([]);
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  /** A routine was picked by hand: after today's workout is done, the hub becomes COMEÇAR again. */
+  const [chosen, setChosen] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [nextId, setNextId] = useState<string | null>(null);
   const [open, setOpen] = useState<Workout | null>(null);
@@ -38,6 +62,7 @@ export default function Today() {
   const [note, setNote] = useState<CoachMessage | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [back, setBack] = useState<BackCheck[]>([]);
+  const [backOpen, setBackOpen] = useState(false);
   const [weekly, setWeekly] = useState<{ week: string; msg: CoachMessage | null; busy: boolean; err: string | null } | null>(null);
   const [proposal, setProposal] = useState<BlockProposal | null>(null);
   const [blockBusy, setBlockBusy] = useState(false);
@@ -48,7 +73,9 @@ export default function Today() {
     weeklyInFlight.add(week);
     setWeekly({ week, msg: null, busy: true, err: null });
     try {
-      setWeekly({ week, msg: await askWeeklyCheck(week), busy: false, err: null });
+      const msg = await withCoachBusy(askWeeklyCheck(week));
+      setWeekly({ week, msg, busy: false, err: null });
+      setCoachUnread(true); // a fresh weekly check the user has not read yet
     } catch (e: any) {
       setWeekly({ week, msg: null, busy: false, err: e?.message ?? String(e) });
     } finally {
@@ -57,31 +84,38 @@ export default function Today() {
   }, []);
 
   const load = useCallback(async (pick: string | null) => {
-    const [rs, next, ow, lw, ms] = await Promise.all([routines(), nextRoutine(), openWorkout(), lastFinishedWorkout(), measurements()]);
-    setAll(rs);
-    setNextId(next?.id ?? null);
-    const r = rs.find((x) => x.id === pick) ?? next;
-    setRoutine(r);
-    setOpen(ow);
-    setLast(lw);
-    setBody(ms);
-    const [meals, fp, lastNote, prop] = await Promise.all([mealsOn(todayIso()), foodPlan(), latestWorkoutComment(), openProposal()]);
-    setFood({ tot: totals(meals), plan: fp.plan, workout: fp.workoutToday });
-    setProposal(prop);
-    const out = syncConfigured && !(await currentEmail());
-    setSignedOut(out);
-    setBack(await backChecks(14));
-    // the coach's last post-workout comment stays on top for 4 days
-    setNote(lastNote && Date.now() - new Date(lastNote.created_at).getTime() < 4 * 864e5 ? lastNote : null);
-    setPlan(r ? await planFor(r.id) : null);
-    // Sunday evening (or Mon/Tue if missed): the weekly check writes itself when you open the app.
-    const week = dueWeek(nowIso());
-    if (week) {
-      const msg = await weeklyCheck(week);
-      if (msg) setWeekly({ week, msg, busy: false, err: null });
-      else if (weeklyInFlight.has(week)) setWeekly({ week, msg: null, busy: true, err: null });
-      else if (!out && syncConfigured) writeWeekly(week);
-    } else setWeekly(null);
+    try {
+      const [rs, next, ow, lw, ms] = await Promise.all([routines(), nextRoutine(), openWorkout(), lastFinishedWorkout(), measurements()]);
+      setAll(rs);
+      setNextId(next?.id ?? null);
+      const r = rs.find((x) => x.id === pick) ?? next;
+      setRoutine(r);
+      setOpen(ow);
+      setLast(lw);
+      setBody(ms);
+      const [meals, fp, lastNote, prop] = await Promise.all([mealsOn(todayIso()), foodPlan(), latestWorkoutComment(), openProposal()]);
+      setFood({ tot: totals(meals), plan: fp.plan, workout: fp.workoutToday });
+      setProposal(prop);
+      const out = syncConfigured && !(await currentEmail());
+      setSignedOut(out);
+      setBack(await backChecks(14));
+      // the coach's last post-workout comment stays on top for 4 days
+      setNote(lastNote && Date.now() - new Date(lastNote.created_at).getTime() < 4 * 864e5 ? lastNote : null);
+      setPlan(r ? await planFor(r.id) : null);
+      setLoadErr(false);
+      setLoaded(true);
+      // Sunday evening (or Mon/Tue if missed): the weekly check writes itself when you open the app.
+      const week = dueWeek(nowIso());
+      if (week) {
+        const msg = await weeklyCheck(week);
+        if (msg) setWeekly({ week, msg, busy: false, err: null });
+        else if (weeklyInFlight.has(week)) setWeekly({ week, msg: null, busy: true, err: null });
+        else if (!out && syncConfigured) writeWeekly(week);
+      } else setWeekly(null);
+    } catch {
+      setLoadErr(true);
+      setLoaded(true);
+    }
   }, [writeWeekly]);
 
   useFocusEffect(useCallback(() => { load(picked); }, [load, picked]));
@@ -89,6 +123,7 @@ export default function Today() {
   const start = async () => {
     if (!routine) return;
     const id = await startWorkout(routine.id);
+    setChosen(false);
     router.push(`/workout/${id}`);
   };
 
@@ -96,7 +131,7 @@ export default function Today() {
     setBlockBusy(true);
     setBlockErr(null);
     try {
-      const p = await askBlockProposal();
+      const p = await withCoachBusy(askBlockProposal());
       router.push(`/block/${p.id}`);
     } catch (e: any) {
       setBlockErr(e?.message ?? String(e));
@@ -104,6 +139,11 @@ export default function Today() {
       setBlockBusy(false);
       load(picked);
     }
+  };
+
+  const pick = (id: string) => {
+    setPicked(id === nextId ? null : id);
+    setChosen(true);
   };
 
   const block = plan?.block;
@@ -117,180 +157,238 @@ export default function Today() {
   const recent = w.slice(0, 4);
   const avg = recent.length ? recent.reduce((a, m) => a + (m.weight_kg ?? 0), 0) / recent.length : null;
   const waist = body.find((m) => m.waist_cm != null);
-  const dateLine = longDate(new Date());
+  const doneToday = !open && !chosen && !!last?.ended_at && last.started_at.slice(0, 10) === today;
+  const minutes = plan && routine ? estimateMinutes(plan.items.map((p) => p.item), plan.deload) : 0;
+
+  // ---- hero (the plate; its hub is the start key) ----
+  let hero: ReactNode = <PlateHero state="loading" />; // first focus: the plate without text or press, same height, no spinner
+  if (loadErr) {
+    hero = (
+      <Module style={{ gap: space.row }}>
+        <Text style={type.body} maxFontSizeMultiplier={2}>Não deu para ler os dados do telefone.</Text>
+        <Key title="Tentar de novo" icon="refresh" onPress={() => load(picked)} />
+      </Module>
+    );
+  } else if (open) {
+    hero = (
+      <PlateHero
+        state="continue" title={short(open.title)} figLabel={tag(open.title)}
+        lines={[{ text: `em andamento desde ${hhmm(open.started_at)}`, why: true }]}
+        onPress={() => router.push(`/workout/${open.id}`)}
+        a11y={`Continuar treino ${short(open.title)}, em andamento desde ${hhmm(open.started_at)}`}
+      />
+    );
+  } else if (doneToday && last) {
+    const mins = last.ended_at ? Math.max(1, Math.round((new Date(last.ended_at).getTime() - new Date(last.started_at).getTime()) / 60000)) : null;
+    const done = mins ? `Treino feito · ${mins} min` : 'Treino feito';
+    hero = (
+      <PlateHero
+        state="done" title={done} figLabel={tag(last.title)}
+        lines={nextTitle ? [{ text: `próximo: ${tag(nextTitle)}`, why: true }] : []}
+        onPress={() => router.push(`/workout/${last.id}`)}
+        a11y={`${done}, ${short(last.title)}. Ver resumo`}
+      />
+    );
+  } else if (routine && plan) {
+    const meta = `${plan.items.length} exercícios · ~${minutes} min`;
+    const lines: { text: string; why?: boolean }[] = [{ text: meta }];
+    if (plan.deload) lines.push({ text: 'ciclo de descarga: metade das séries, mesmo peso', why: true });
+    if (last) lines.push({ text: `último: ${tag(last.title)}, ${dm(last.started_at)}`, why: true });
+    const chip = plan.deload ? 'Descarga' : block && st ? (st.over ? `${blockShort} concluído` : `Ciclo ${st.cycle}/${block.weeks}`) : undefined;
+    const cycleWords = block && st && !st.over ? `, ${blockShort}, ciclo ${st.cycle} de ${block.weeks}, sessão ${st.inCycle + 1} de ${st.perCycle}` : '';
+    hero = (
+      <PlateHero
+        state="start" title={short(routine.title)} lines={lines} chip={chip} figLabel={tag(routine.title)}
+        onPress={start}
+        a11y={`Começar treino ${short(routine.title)}, ${plan.items.length} exercícios, cerca de ${minutes} minutos${cycleWords}`}
+      />
+    );
+  } else if (loaded) {
+    // No routine: the plate with a white hub (ESCOLHA) that opens Treino.
+    hero = (
+      <PlateHero
+        state="idle" title="Nenhuma rotina ainda" icon="fitness_center"
+        lines={[{ text: 'as rotinas chegam com o bloco ou pela sincronização', why: true }]}
+        onPress={() => router.push('/treino')} a11y="Nenhuma rotina ainda. Abrir Treino para escolher"
+      />
+    );
+  }
+
+  // ---- status rows, in priority order ----
+  const rows: Row[] = [];
+  const trend = backTrend(back, today);
+  const mine = back.find((x) => x.date === today) ?? null;
+  if (trend.tone === 'bad') {
+    rows.push({ key: 'flag', lead: <Led state="flag" />, line: trend.text, lines: 3, onPress: () => setBackOpen(true), a11y: `${trend.text} Abrir check das costas` });
+  }
+  if (signedOut) {
+    rows.push({
+      key: 'out', lead: <Led state="off" color={c.ink3} />, line: 'Não conectado · tudo fica salvo no telefone.', readout: 'Entrar', lines: 2,
+      onPress: () => router.push('/settings'), a11y: 'Não conectado: suas alterações ficam só neste telefone e o coach não as vê. Entrar',
+    });
+  }
+  const coachBusy = !!weekly?.busy || blockBusy;
+  const sphere = <CoachSphere size={32} busy={coachBusy} />;
+  if (!signedOut) {
+    if (proposal) {
+      const line = proposal.status === 'approved'
+        ? `${proposal.name} aprovado · começa ${dm(proposal.start_date)}.`
+        : `${proposal.name} pronto para revisar · a partir de ${dm(proposal.start_date)}.`;
+      rows.push({ key: 'coach', lead: sphere, line, lines: 2, onPress: () => router.push(`/block/${proposal.id}`), a11y: `${line} Abrir proposta do bloco` });
+    } else if (weekly) {
+      if (weekly.busy) {
+        rows.push({ key: 'coach', lead: sphere, line: <ThinkingStates style={type.small} states={['Lendo sua semana…', 'Comparando com a semana anterior…', 'Escrevendo seu balanço…']} />, a11y: 'O coach está escrevendo o balanço da semana' });
+      } else if (weekly.err) {
+        rows.push({ key: 'coach', lead: sphere, line: 'O balanço da semana não saiu.', readout: 'Tentar', onPress: () => writeWeekly(weekly.week), a11y: `O balanço da semana não saiu: ${weekly.err}. Tentar de novo` });
+      } else if (weekly.msg) {
+        const line = `Balanço da semana: ${firstSentence(weekly.msg.text)}`;
+        rows.push({ key: 'coach', lead: sphere, line, lines: 2, onPress: () => router.push('/coach'), a11y: `${line} Abrir coach` });
+      }
+    } else if (note) {
+      const line = firstSentence(note.text);
+      const when = note.created_at.slice(0, 10) === today ? 'Depois do treino de hoje' : 'Depois do seu último treino';
+      rows.push({ key: 'coach', lead: sphere, line, lines: 2, onPress: () => router.push('/coach'), a11y: `Coach, ${when}: ${line} Abrir coach` });
+    } else if (block && lastWeek) {
+      const nudge = st?.over ? `${blockShort} concluído · o coach propõe o próximo.` : `Último ciclo do ${blockShort} · faltam ${st?.left ?? 0} sessões.`;
+      if (blockBusy) {
+        rows.push({ key: 'coach', lead: sphere, line: <ThinkingStates style={type.small} states={['Lendo 4 semanas de treino…', 'Checando joelho, lombar e estagnações…', 'Escrevendo o próximo bloco…', 'Quase lá, cerca de um minuto no total…']} />, a11y: 'O coach está planejando o próximo bloco' });
+      } else if (blockErr) {
+        rows.push({ key: 'coach', lead: sphere, line: `O plano do bloco não saiu. ${blockErr}`, lines: 2, readout: 'Tentar', onPress: askBlock, a11y: `O plano do próximo bloco não saiu: ${blockErr}. Tentar de novo` });
+      } else {
+        rows.push({ key: 'coach', lead: sphere, line: nudge, lines: 2, readout: 'Planejar', onPress: askBlock, a11y: `${nudge} Planejar meu próximo bloco` });
+      }
+    }
+  }
+  if (food) {
+    const eaten = food.tot.kcal;
+    const goal = food.plan.target.kcal;
+    const left = goal - eaten;
+    const line = food.tot.meals ? `Comida · ${left >= 0 ? `faltam ${thou(left)}` : `passou ${thou(-left)}`} kcal` : 'Comida · nada registrado';
+    const readout = food.tot.meals ? `${thou(eaten)} / ${thou(goal)} kcal` : `Meta ${thou(goal)} kcal`;
+    const words = food.tot.meals
+      ? `${line.replace('kcal', 'quilocalorias')}: ${thou(eaten)} de ${thou(goal)} hoje, proteína ${Math.round(food.tot.protein)} de ${food.plan.target.protein} gramas. ${food.plan.label}. Abrir comida`
+      : `Comida, nada registrado. Meta ${thou(goal)} quilocalorias. ${food.plan.label}. Abrir comida`;
+    rows.push({ key: 'food', lead: <Led state={food.tot.meals ? 'on' : 'off'} color={food.tot.meals ? c.food : undefined} />, line, readout, onPress: () => router.push('/food'), a11y: words });
+  }
+  if (trend.tone !== 'bad') {
+    const caution = !!mine && ((mine.pain ?? 0) >= 5 || (mine.stiffness_min ?? 0) >= 60);
+    if (!mine) {
+      rows.push({ key: 'back', lead: <Led state="off" color={c.ink3} />, line: 'Check das costas · 30 s', onPress: () => setBackOpen(true), a11y: 'Check das costas, 30 segundos. Abrir' });
+    } else if (caution) {
+      const line = (mine.stiffness_min ?? 0) >= 60 ? `Rigidez ${mine.stiffness_min} min hoje.` : `Dor ${mine.pain} hoje.`;
+      rows.push({ key: 'back', lead: <Led state="caution" />, line, readout: mine.pain != null ? `Dor ${mine.pain}` : undefined, onPress: () => setBackOpen(true), a11y: `Costas, atenção: ${line} Abrir check das costas` });
+    }
+  }
+  {
+    const line = waist ? `Corpo · cintura ${num(waist.waist_cm ?? 0, 'cm')}, ${dm(waist.date)}` : 'Corpo · medidas';
+    const readout = avg ? num(avg, 'kg') : undefined;
+    rows.push({
+      key: 'body', lead: null, line, readout, onPress: () => router.push('/body'),
+      a11y: `${line}${avg ? `. Peso médio das últimas ${recent.length} pesagens: ${num(avg, 'quilos')}` : ''}. Abrir corpo`,
+    });
+  }
+  const shownRows = rows.slice(0, 4);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: sp(5), paddingBottom: sp(10), gap: sp(4) }}>
-      <ScreenHeader title="Hoje" sub={dateLine} />
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.margin, paddingBottom: tabSpace, gap: space.gap }}>
+        <ScreenHeader kicker="01 Hoje" title={headerDate(new Date())} />
 
-      {block ? (
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Badge icon="calendar_month" tone="neutral" label={st?.over ? `${blockShort} · os ${block.weeks} ciclos concluídos` : `${blockShort} · ciclo ${st?.cycle ?? 1} de ${block.weeks}`} />
-          {st && !st.over ? <Badge icon="repeat" tone="neutral" label={`sessão ${st.inCycle + 1} de ${st.perCycle}`} /> : null}
-          {plan?.deload ? <Badge icon="battery_charging_full" tone="warn" label="Ciclo de deload" /> : null}
-        </Row>
-      ) : null}
+        {hero}
 
-      {signedOut ? (
-        <Card kind="warn" onPress={() => router.push('/settings')}>
-          <Label icon="cloud_off" color={m3.onWarnContainer} right={<Icon name="chevron_right" size={20} color={m3.onWarnContainer} />}>Você não está conectado</Label>
-          <Text style={[t.small, { color: m3.onWarnContainer }]}>Suas alterações ficam só neste celular e o coach não as vê. Toque para entrar uma vez; o app lembra de você.</Text>
-        </Card>
-      ) : null}
+        {routine && plan && !open && !loadErr ? (
+          <Module style={{ gap: 8 }}>
+            <ModuleHeader
+              title="Rotina"
+              right={<Key variant="icon" icon="edit" label="Editar rotina" onPress={() => router.push(`/routine/${routine.id}`)} />}
+            />
+            {all.length > 1 ? (
+              <KeyGroup
+                code label="Rotina de hoje"
+                options={all.map((r) => ({ key: r.id, label: tag(r.title), a11y: `${short(r.title)}${r.id === nextId ? ', próximo da rotação' : ''}` }))}
+                value={routine.id} mark={nextId} onChange={pick}
+              />
+            ) : null}
+            <SwapText
+              text={swapped ? `Trocado hoje · a rotação diz ${tag(nextTitle ?? '')}` : 'Próximo da rotação'}
+              style={[type.small, { marginTop: 4 }]}
+            />
+            <Seam style={{ marginTop: 4 }} />
+            <PreviewRows plan={plan} routineId={routine.id} />
+          </Module>
+        ) : null}
 
-      {open ? (
-        <Card kind="hero">
-          <Label icon="timer" color={m3.onPrimaryContainer}>Treino em andamento</Label>
-          <Text style={[t.h2, { color: m3.onPrimaryContainer }]}>{short(open.title)}</Text>
-          <Button title="Continuar" icon="play_arrow" large onPress={() => router.push(`/workout/${open.id}`)} />
-        </Card>
-      ) : null}
+        {loaded && shownRows.length ? (
+          <StatusModule>
+            {shownRows.map((row) => (
+              <StatusRow key={row.key} lead={row.lead} line={row.line} readout={row.readout} onPress={row.onPress} a11y={row.a11y} lines={row.lines} />
+            ))}
+          </StatusModule>
+        ) : null}
+      </ScrollView>
 
-      {routine && plan ? (
-        <Card kind={open ? 'filled' : 'hero'}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <SwapText text={swapped ? `Trocado só hoje · a rotação indica ${tag(nextTitle ?? '')}` : 'Próximo da sua rotação'}
-              style={[t.label, { color: open ? m3.onSurfaceVariant : m3.onPrimaryContainer, flex: 1 }]} />
-            <Pressable onPress={() => router.push(`/routine/${routine.id}`)} hitSlop={10} accessibilityLabel="Editar esta rotina">
-              <Icon name="edit" size={20} color={open ? m3.onSurfaceVariant : m3.onPrimaryContainer} />
+      <Sheet visible={backOpen} onClose={() => setBackOpen(false)} kicker="Check das costas" scrim="strong">
+        <BackCheckCard mode="sheet" checks={back} onSaved={() => { setBackOpen(false); load(picked); }} />
+      </Sheet>
+    </View>
+  );
+}
+
+/** The routine's exercises: name · today's first set. Supersets get an ink-3 rail and a BI-SET label. */
+function PreviewRows({ plan, routineId }: { plan: Plan; routineId: string }) {
+  const items = plan.items;
+  const shown = items.slice(0, PREVIEW_MAX);
+  const rail = { borderLeftWidth: 2, borderColor: c.ink3, paddingLeft: 10 } as const;
+  return (
+    <View>
+      {shown.map(({ item, exercise, suggestion }, i) => {
+        const s0 = suggestion.sets[0];
+        const n = suggestion.sets.length;
+        const what = s0?.duration_s
+          ? `${n} × ${fmtDuration(s0.duration_s)}`
+          : `${n} × ${s0?.reps ?? '?'} · ${fmtWeight(s0?.weight_kg, exercise.unit)}`;
+        const spoken = s0?.duration_s
+          ? `${n} séries de ${fmtDuration(s0.duration_s)}`
+          : `${n} séries de ${s0?.reps ?? '?'}, ${fmtWeight(s0?.weight_kg, exercise.unit)}`;
+        const bi = item.superset != null && items.filter((x) => x.item.superset === item.superset).length > 1;
+        const joined = bi && i > 0 && items[i - 1].item.superset === item.superset;
+        const letter = bi ? String.fromCharCode(65 + item.superset!) : '';
+        return (
+          <View key={item.id}>
+            {i ? <Seam /> : null}
+            {bi && !joined ? (
+              <View style={[rail, { paddingTop: 8 }]}>
+                <Text style={type.label} maxFontSizeMultiplier={2}>Bi-set {letter}</Text>
+              </View>
+            ) : null}
+            <Pressable
+              onPress={() => router.push(`/exercise/${exercise.id}`)} hitSlop={2}
+              accessibilityRole="button" accessibilityLabel={`${exercise.name}, ${spoken}${bi ? `, bi-set ${letter}` : ''}. Abrir exercício`}
+              style={({ pressed }) => [{
+                minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6,
+                backgroundColor: pressed ? c.well : 'transparent',
+              }, bi && rail]}
+            >
+              <Text style={[type.body, { flex: 1 }]} numberOfLines={2} maxFontSizeMultiplier={2}>{exercise.name}</Text>
+              <Text style={[type.label, { color: c.ink }]} maxFontSizeMultiplier={2}>{what}</Text>
+              <Icon name="chevron_right" size={20} color={c.ink2} />
             </Pressable>
-          </Row>
-          {all.length > 1 ? (
-            <ButtonGroup
-              options={all.map((r, i) => ({ key: r.id, label: tag(r.title), sub: r.id === nextId ? 'próximo' : `${i + 1}` }))}
-              value={routine.id} mark={nextId} onChange={(id) => setPicked(id === nextId ? null : id)}
-              bg={open ? m3.surfaceContainerHigh : m3.surfaceContainerLow} />
-          ) : null}
-          <SwapText text={short(routine.title)} style={[t.h1, { color: open ? m3.onSurface : m3.onPrimaryContainer }]} />
-          <Row style={{ gap: sp(4) }}>
-            <Row style={{ gap: 4 }}><Icon name="schedule" size={16} color={open ? m3.onSurfaceVariant : m3.onPrimaryContainer} /><Text style={[t.small, { color: open ? m3.onSurfaceVariant : m3.onPrimaryContainer }]}>~{estimateMinutes(plan.items.map((p) => p.item), plan.deload)} min</Text></Row>
-            <Row style={{ gap: 4 }}><Icon name="format_list_bulleted" size={16} color={open ? m3.onSurfaceVariant : m3.onPrimaryContainer} /><Text style={[t.small, { color: open ? m3.onSurfaceVariant : m3.onPrimaryContainer }]}>{plan.items.length} exercícios</Text></Row>
-          </Row>
-          {plan.deload ? <Text style={[t.small, { color: open ? m3.onSurfaceVariant : m3.onPrimaryContainer }]}>Ciclo de deload: metade das séries, mesmos pesos, leve.</Text> : null}
-          <View style={{ backgroundColor: m3.surfaceContainerLow, borderRadius: 20, paddingHorizontal: sp(4), paddingVertical: sp(2), marginTop: sp(1) }}>
-            {plan.items.map(({ item, exercise, suggestion }, i) => {
-              const s0 = suggestion.sets[0];
-              const what = s0?.duration_s
-                ? `${suggestion.sets.length} × ${fmtDuration(s0.duration_s)}`
-                : `${suggestion.sets.length} × ${s0?.reps ?? '?'} · ${fmtWeight(s0?.weight_kg, exercise.unit)}`;
-              // Supersets: one amber outline around the pair and a "BI-SET A" label, not just a small icon.
-              const bi = item.superset != null && plan.items.filter((x) => x.item.superset === item.superset).length > 1;
-              const joined = bi && i > 0 && plan.items[i - 1].item.superset === item.superset;
-              const lastOfPair = bi && plan.items[i + 1]?.item.superset !== item.superset;
-              return (
-                <Pressable key={item.id} onPress={() => router.push(`/exercise/${exercise.id}`)}
-                  style={({ pressed }) => [{ paddingVertical: sp(2), borderTopWidth: i && !joined ? 1 : 0, borderColor: m3.outlineVariant }, bi && {
-                    // one amber outline around the whole pair (same as the workout screen)
-                    borderColor: 'rgba(245,158,11,0.65)', borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: joined ? 0 : 1, borderBottomWidth: lastOfPair ? 1 : 0,
-                    paddingHorizontal: sp(3), marginHorizontal: -sp(2),
-                    borderTopLeftRadius: joined ? 0 : 12, borderTopRightRadius: joined ? 0 : 12,
-                    borderBottomLeftRadius: lastOfPair ? 12 : 0, borderBottomRightRadius: lastOfPair ? 12 : 0,
-                    marginTop: joined ? 0 : sp(1), marginBottom: lastOfPair ? sp(1) : 0,
-                  }, pressed && { opacity: 0.7 }]}>
-                  {bi && !joined ? <Row style={{ gap: 4 }}><Icon name="link" size={16} color={m3.primary} /><Text style={[t.tiny, { color: m3.primary }]}>BI-SET {String.fromCharCode(65 + item.superset!)} · sem descanso entre os dois</Text></Row> : null}
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <Text style={[t.body, { flex: 1 }]} numberOfLines={1}>{exercise.name}</Text>
-                    <Text style={[t.label, { color: m3.primary }]}>{what}</Text>
-                  </Row>
-                  <Text style={[t.small, { fontSize: 13, lineHeight: 18 }]} numberOfLines={2}>{suggestion.reason}</Text>
-                </Pressable>
-              );
-            })}
           </View>
-          {!open ? <Button title="Começar treino" icon="play_arrow" large onPress={start} /> : null}
-          {last ? <Text style={[t.small, { textAlign: 'center', color: open ? m3.onSurfaceVariant : m3.onPrimaryContainer, opacity: 0.8 }]}>Última sessão: {short(last.title)}, {niceDate(last.started_at.slice(0, 10))}</Text> : null}
-        </Card>
-      ) : (
-        <Card><Text style={t.body}>Nenhuma rotina ainda.</Text></Card>
-      )}
-
-      {weekly ? (
-        <Card kind="high" onPress={weekly.msg ? () => router.push('/coach') : undefined}>
-          <Row>
-            <Avatar icon="insights" bg={m3.tertiaryContainer} color={m3.onTertiaryContainer} />
-            <View style={{ flex: 1 }}>
-              <Text style={t.h3}>Balanço da semana</Text>
-              <Text style={t.small}>Semana até {niceDate(weekly.week)}</Text>
-            </View>
-            {weekly.msg ? <Icon name="chevron_right" size={22} color={m3.onSurfaceVariant} /> : null}
-          </Row>
-          {weekly.msg ? <Text style={[t.body, { fontSize: 15, lineHeight: 22 }]} numberOfLines={8}>{plain(weekly.msg.text)}</Text> : null}
-          {weekly.busy ? <Row><ActivityIndicator color={m3.primary} /><ThinkingStates style={t.small} states={['Lendo sua semana…', 'Comparando com a semana anterior…', 'Escrevendo seu balanço…']} /></Row> : null}
-          {weekly.err ? (
-            <>
-              <Text style={[t.small, { color: c.warn }]}>{weekly.err}</Text>
-              <Button title="Tentar de novo" icon="refresh" kind="ghost" small onPress={() => writeWeekly(weekly.week)} />
-            </>
-          ) : null}
-        </Card>
+        );
+      })}
+      {items.length > PREVIEW_MAX ? (
+        <View>
+          <Seam />
+          <Pressable
+            onPress={() => router.push(`/routine/${routineId}`)} hitSlop={2}
+            accessibilityRole="button" accessibilityLabel={`Mais ${items.length - PREVIEW_MAX} exercícios. Abrir rotina`}
+            style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? c.well : 'transparent' })}
+          >
+            <Text style={[type.small, { flex: 1 }]} maxFontSizeMultiplier={2}>+ {items.length - PREVIEW_MAX} exercícios</Text>
+            <Icon name="chevron_right" size={20} color={c.ink2} />
+          </Pressable>
+        </View>
       ) : null}
-
-      {proposal ? (
-        <Card kind="high" onPress={() => router.push(`/block/${proposal.id}`)}>
-          <Row>
-            <Avatar icon="event_upcoming" />
-            <View style={{ flex: 1 }}>
-              <Text style={t.h3}>{proposal.status === 'approved' ? `${proposal.name} aprovado` : 'Seu próximo bloco está pronto'}</Text>
-              <Text style={t.small}>{proposal.status === 'approved' ? `Começa ${niceDate(proposal.start_date)}; as rotinas mudam nessa manhã` : `${proposal.name} · a partir de ${niceDate(proposal.start_date)} · toque para revisar`}</Text>
-            </View>
-            <Icon name="chevron_right" size={22} color={m3.onSurfaceVariant} />
-          </Row>
-        </Card>
-      ) : block && lastWeek ? (
-        <Card kind="high">
-          <Row>
-            <Avatar icon="event_upcoming" />
-            <View style={{ flex: 1 }}>
-              <Text style={t.h3}>{st?.over ? `${blockShort} concluído` : `Último ciclo do ${blockShort} · faltam ${st?.left ?? 0} sessões`}</Text>
-              <Text style={t.small}>O coach revisa o bloco e propõe o próximo. Você aprova aqui.</Text>
-            </View>
-          </Row>
-          {blockBusy ? <Row><ActivityIndicator color={m3.primary} /><ThinkingStates style={t.small} states={['Lendo 4 semanas de treino…', 'Checando joelho, lombar e estagnações…', 'Escrevendo o próximo bloco…', 'Quase lá, cerca de um minuto no total…']} /></Row>
-            : <Button title="Planejar meu próximo bloco" icon="auto_awesome" kind="ghost" onPress={askBlock} />}
-          {blockErr ? <Text style={[t.small, { color: c.warn }]}>{blockErr}</Text> : null}
-        </Card>
-      ) : null}
-
-      {note ? (
-        <Card onPress={() => router.push('/coach')}>
-          <Row>
-            <Avatar icon="sports" />
-            <View style={{ flex: 1 }}>
-              <Text style={t.h3}>Coach</Text>
-              <Text style={t.small}>{note.created_at.slice(0, 10) === today ? 'Depois do treino de hoje' : 'Depois do seu último treino'}</Text>
-            </View>
-            <Icon name="chevron_right" size={22} color={m3.onSurfaceVariant} />
-          </Row>
-          <Text style={[t.body, { fontSize: 15, lineHeight: 22 }]} numberOfLines={6}>{plain(note.text)}</Text>
-        </Card>
-      ) : null}
-
-      <BackCheckCard checks={back} onSaved={() => load(picked)} />
-
-      {food ? (
-        <Card onPress={() => router.push('/food')}>
-          <Label icon="nutrition" right={<Icon name="chevron_right" size={22} color={m3.onSurfaceVariant} />}>Comida hoje</Label>
-          <DayTypeRow plan={food.plan} date={todayIso()} workout={food.workout} today onChange={() => load(picked)} />
-          <Bar label="Proteína" value={food.tot.protein} target={food.plan.target.protein} unit="g" big />
-          <Bar label="Calorias" value={food.tot.kcal} target={food.plan.target.kcal} unit="kcal" />
-          {food.plan.why ? <Text style={t.small}>{food.plan.why}</Text> : null}
-          <Text style={t.small}>{food.tot.meals ? `${food.tot.meals} ${food.tot.meals > 1 ? 'refeições registradas' : 'refeição registrada'} · toque para adicionar` : 'Nada registrado ainda · toque para adicionar uma refeição'}</Text>
-        </Card>
-      ) : null}
-
-      <Card onPress={() => router.push('/body')}>
-        <Label icon="body_system" right={<Icon name="chevron_right" size={22} color={m3.onSurfaceVariant} />}>Corpo</Label>
-        <Row style={{ gap: sp(3) }}>
-          <View style={{ flex: 1, backgroundColor: m3.surfaceContainerHigh, borderRadius: 20, padding: sp(4) }}>
-            <Text style={t.h2}>{avg ? avg.toFixed(1) : '—'}<Text style={t.small}> kg</Text></Text>
-            <Text style={t.small}>média das últimas {recent.length} pesagens</Text>
-          </View>
-          <View style={{ flex: 1, backgroundColor: m3.surfaceContainerHigh, borderRadius: 20, padding: sp(4) }}>
-            <Text style={t.h2}>{waist ? waist.waist_cm : '—'}<Text style={t.small}> cm</Text></Text>
-            <Text style={t.small}>cintura{waist ? `, ${niceDate(waist.date)}` : ''}</Text>
-          </View>
-        </Row>
-      </Card>
-    </ScrollView>
+    </View>
   );
 }

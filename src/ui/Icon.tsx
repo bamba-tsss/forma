@@ -1,26 +1,26 @@
-import { MaterialSymbolsRounded_500Medium } from '@expo-google-fonts/material-symbols-rounded/500Medium';
-import { MaterialSymbolsRounded_500Medium_Filled } from '@expo-google-fonts/material-symbols-rounded/500Medium_Filled';
+import { MaterialSymbolsRounded_300Light } from '@expo-google-fonts/material-symbols-rounded/300Light';
+import { MaterialSymbolsRounded_300Light_Filled } from '@expo-google-fonts/material-symbols-rounded/300Light_Filled';
 import { SymbolView, type AndroidSymbol } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
 import { c } from './theme';
 
 /**
- * Material Symbols **Rounded** (the Android 16 / Material 3 Expressive icon style), one icon
- * language for the whole app. `fill` = the solid version, used for the selected tab and emphasis.
- * Names: fonts.google.com/icons (style "Rounded").
+ * Material Symbols **Rounded**, weight 300 (Light), outline. `fill` = the Filled version, kept for
+ * two jobs only: the selected tab and the done `check_circle`. Names: fonts.google.com/icons.
+ * Both fonts are loaded in src/app/_layout.tsx so a switch to the filled icon never blinks.
  */
 export type IconName = AndroidSymbol;
 
-const ROUNDED = { name: 'MaterialSymbolsRounded_500Medium', font: MaterialSymbolsRounded_500Medium };
-const ROUNDED_FILLED = { name: 'MaterialSymbolsRounded_500Medium_Filled', font: MaterialSymbolsRounded_500Medium_Filled };
+const LIGHT = { name: 'MaterialSymbolsRounded_300Light', font: MaterialSymbolsRounded_300Light };
+const LIGHT_FILLED = { name: 'MaterialSymbolsRounded_300Light_Filled', font: MaterialSymbolsRounded_300Light_Filled };
 
-export function Icon({ name, size = 22, color = c.text, fill }: { name: IconName; size?: number; color?: ColorValue; fill?: boolean }) {
+export function Icon({ name, size = 24, color = c.ink, fill }: { name: IconName; size?: number; color?: ColorValue; fill?: boolean }) {
   return (
     <SymbolView
       name={{ android: name, web: name }}
       size={size}
       tintColor={color}
-      weight={{ ios: 'medium', android: fill ? ROUNDED_FILLED : ROUNDED }}
+      weight={{ ios: 'light', android: fill ? LIGHT_FILLED : LIGHT }}
     />
   );
 }

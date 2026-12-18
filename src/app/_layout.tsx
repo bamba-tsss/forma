@@ -1,23 +1,22 @@
-import { MaterialSymbolsRounded_500Medium } from '@expo-google-fonts/material-symbols-rounded/500Medium';
-import { MaterialSymbolsRounded_500Medium_Filled } from '@expo-google-fonts/material-symbols-rounded/500Medium_Filled';
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
-import { SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-grotesk/600SemiBold';
-import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
+import { HankenGrotesk_300Light } from '@expo-google-fonts/hanken-grotesk/300Light';
+import { HankenGrotesk_400Regular } from '@expo-google-fonts/hanken-grotesk/400Regular';
+import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Medium';
+import { IBMPlexSansCondensed_400Regular } from '@expo-google-fonts/ibm-plex-sans-condensed/400Regular';
+import { IBMPlexSansCondensed_500Medium } from '@expo-google-fonts/ibm-plex-sans-condensed/500Medium';
+import { MaterialSymbolsRounded_300Light } from '@expo-google-fonts/material-symbols-rounded/300Light';
+import { MaterialSymbolsRounded_300Light_Filled } from '@expo-google-fonts/material-symbols-rounded/300Light_Filled';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { applyDueProposals } from '../data';
 import { seedIfEmpty } from '../db';
 import { refreshNotifications, useNotificationTaps } from '../notify';
 import { syncConfigured, syncNow } from '../sync';
-import { f, m3, orb } from '../ui/theme';
+import { c, f } from '../ui/theme';
 
 // A deep link or a page reload still opens on top of the tabs, so Back always has somewhere to go.
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -50,12 +49,12 @@ if (typeof document !== 'undefined') {
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Both icon styles are loaded up front so switching a tab to the filled icon never blinks.
-  // Text fonts: the minimal-dark style (Space Grotesk headlines and numbers, Inter text, JetBrains Mono labels).
+  // Forma: Hanken Grotesk speaks (300/400/500), IBM Plex Sans Condensed caps measures (400/500).
+  // No monospace. Both icon styles (300 outline + filled) up front so a filled icon never blinks.
   const [fonts] = useFonts({
-    MaterialSymbolsRounded_500Medium, MaterialSymbolsRounded_500Medium_Filled,
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
-    SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold, JetBrainsMono_500Medium,
+    HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium,
+    IBMPlexSansCondensed_400Regular, IBMPlexSansCondensed_500Medium,
+    MaterialSymbolsRounded_300Light, MaterialSymbolsRounded_300Light_Filled,
   });
 
   useEffect(() => {
@@ -75,23 +74,27 @@ export default function RootLayout() {
 
   if (!ready || !fonts) {
     return (
-      <View style={{ flex: 1, backgroundColor: m3.surface, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        {error ? <Text style={{ color: m3.error }}>{error}</Text> : <ActivityIndicator color={m3.primary} />}
+      <View style={{ flex: 1, backgroundColor: c.ground, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <StatusBar style="dark" />
+        {error ? <Text style={{ color: c.ink, fontSize: 16 }}>{error}</Text> : <ActivityIndicator color={c.ink2} />}
       </View>
     );
   }
 
   return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.ground }}>
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      {/* Stack headers stay native until each stack screen draws its own ScreenHeader (back key). */}
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: m3.surface },
-          headerTintColor: m3.onSurface,
+          headerStyle: { backgroundColor: c.ground },
+          headerTintColor: c.ink,
           headerShadowVisible: false,
-          headerTitleStyle: { fontFamily: f.display, fontSize: 20 },
+          headerTitleStyle: { fontFamily: f.text, fontSize: 20 },
           headerBackButtonDisplayMode: 'minimal',
-          contentStyle: { backgroundColor: m3.surface, backgroundImage: orb },
+          contentStyle: { backgroundColor: c.ground },
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -103,5 +106,6 @@ export default function RootLayout() {
       </Stack>
       <NotificationTaps />
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -1,13 +1,13 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { all } from '../db';
 import { equipmentLabel, getLibrary, MUSCLES, muscleLabel, searchLibrary } from '../library';
 import type { Exercise } from '../logic/types';
-import { Chip, ExerciseImage, Row } from '../ui/kit';
 import { Icon } from '../ui/Icon';
-import { c, m3, sp, t } from '../ui/theme';
+import { ExerciseImage, Field, Key, LedLabel, ScreenHeader, Seam } from '../ui/kit';
+import { c, space, type } from '../ui/theme';
 
 type Entry = { key: string; href: string; name: string; sub: string; images: string[]; mine: boolean };
 
@@ -47,50 +47,87 @@ export default function Exercises() {
 
   const open = (e: Entry) =>
     router.push({ pathname: '/exercise/[id]', params: { id: e.href, ...(pickFor ? { pickFor } : {}), ...(toRoutine ? { toRoutine } : {}) } });
+  const picking = !!(pickFor || toRoutine);
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ padding: sp(4), paddingBottom: sp(2), gap: sp(2) }}>
-        {pickFor || toRoutine ? <Text style={[t.small, { color: c.accent }]}>Escolha um exercício para adicionar {pickFor ? 'ao seu treino' : 'à sua rotina'}</Text> : null}
-        <Row style={{ backgroundColor: m3.surfaceContainerHigh, borderRadius: 28, paddingHorizontal: sp(4), height: 56, gap: sp(3) }}>
-          <Icon name="search" size={24} color={m3.onSurfaceVariant} />
-          <TextInput
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={{ paddingHorizontal: space.margin, gap: 12 }}>
+        <ScreenHeader back kicker="02 TREINO · BIBLIOTECA" title="Biblioteca" />
+        {picking ? (
+          <LedLabel strong>{pickFor ? 'ESCOLHA UM EXERCÍCIO PARA ESTE TREINO' : 'ESCOLHA UM EXERCÍCIO PARA ESTA ROTINA'}</LedLabel>
+        ) : null}
+        <View>
+          <Field
+            workout
             value={q}
             onChangeText={setQ}
+            accessibilityLabel="Buscar exercício"
             placeholder={`Buscar entre ${getLibrary().length} exercícios`}
-            placeholderTextColor={m3.onSurfaceVariant}
-            style={{ flex: 1, color: m3.onSurface, fontSize: 16, height: 56 }}
+            autoCorrect={false}
+            returnKeyType="search"
+            inputStyle={{ paddingLeft: 48, paddingRight: q ? 56 : 16 }}
           />
-        </Row>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: 18 }}>
+            <Icon name="search" size={20} color={c.ink3} />
+          </View>
+          {q ? (
+            <View style={{ position: 'absolute', right: 4, top: 4 }}>
+              <Key variant="icon" icon="close" label="Limpar busca" onPress={() => setQ('')} />
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <View accessibilityRole="radiogroup" style={{ paddingTop: 12 }}>
         <FlatList
           horizontal
           data={MUSCLES}
           keyExtractor={(m) => m}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: sp(2) }}
-          renderItem={({ item }) => <Chip label={muscleLabel(item)} on={muscle === item} onPress={() => setMuscle(muscle === item ? null : item)} />}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: space.keyGap, paddingHorizontal: space.margin, paddingBottom: 4 }}
+          renderItem={({ item }) => (
+            <Key
+              variant="code"
+              title={muscleLabel(item)}
+              selected={muscle === item}
+              label={`${muscleLabel(item)}${muscle === item ? ', selecionado' : ''}`}
+              onPress={() => setMuscle(muscle === item ? null : item)}
+              haptic="select"
+            />
+          )}
         />
       </View>
       <FlatList
         data={entries}
         keyExtractor={(e) => e.key}
-        contentContainerStyle={{ padding: sp(4), paddingTop: 0, gap: sp(2), paddingBottom: insets.bottom + sp(6) }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: space.margin, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
         initialNumToRender={20}
-        renderItem={({ item, index }) => (
-          <>
-            {index === 0 && item.mine ? <Text style={[t.tiny, { marginBottom: sp(1) }]}>Seus</Text> : null}
-            {!item.mine && (index === 0 || entries[index - 1].mine) ? <Text style={[t.tiny, { marginVertical: sp(1) }]}>Biblioteca</Text> : null}
-            <Pressable onPress={() => open(item)}>
-              <Row style={{ backgroundColor: m3.surfaceContainer, borderRadius: 20, padding: sp(2), gap: sp(3) }}>
-                <ExerciseImage images={item.images} size="thumb" still />
+        ListEmptyComponent={<Text style={type.small}>{`Nada com "${q}". Tente o nome em inglês ou outro músculo.`}</Text>}
+        renderItem={({ item, index }) => {
+          const first = index === 0;
+          const header = first && item.mine ? 'SEUS' : !item.mine && (first || entries[index - 1].mine) ? 'BIBLIOTECA' : null;
+          const bridging = !!header && !first;
+          return (
+            <View>
+              {header ? <Text accessibilityRole="header" style={[type.label, { marginTop: bridging ? 16 : 0, marginBottom: 4 }]}>{header}</Text> : null}
+              {!header ? <Seam /> : null}
+              <Pressable
+                onPress={() => open(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.sub.toLowerCase()}${item.mine ? ', seu exercício' : ''}. Abrir`}
+                style={({ pressed }) => ({ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? c.well : 'transparent' })}>
+                <View accessible={false} importantForAccessibility="no-hide-descendants"><ExerciseImage images={item.images} size="thumb" still /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={t.h3} numberOfLines={1}>{item.name}</Text>
-                  <Text style={t.small} numberOfLines={1}>{item.sub}</Text>
+                  <Text style={type.body} numberOfLines={1} maxFontSizeMultiplier={2}>{item.name}</Text>
+                  <Text style={type.small} numberOfLines={1}>{item.sub}</Text>
                 </View>
-              </Row>
-            </Pressable>
-          </>
-        )}
+                <Icon name="chevron_right" size={16} color={c.ink2} />
+              </Pressable>
+            </View>
+          );
+        }}
       />
     </View>
   );

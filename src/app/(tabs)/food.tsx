@@ -1,17 +1,19 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { addMeal, editMeal, estimateMeal, foodPlan, mealPhoto, mealsOn, pickPhoto, recentMeals } from '../../coach';
 import { softDelete, todayIso } from '../../db';
-import { DEFAULT_TARGETS, favourites, totals, verdict, weekLine, type DayPlan, type Targets, type Week } from '../../logic/food';
-import { DayTypeRow } from '../../ui/DayTypeRow';
+import { DEFAULT_TARGETS, favourites, thousands, totals, verdict, weekLine, type DayPlan, type Targets, type Week } from '../../logic/food';
 import type { Meal } from '../../logic/types';
-import { Bar, Button, Card, Chip, ConfirmButton, IconButton, inputStyle, Label, Row, ScreenHeader, Stepper } from '../../ui/kit';
+import { withCoachBusy } from '../../ui/coachState';
+import { DayTypeRow } from '../../ui/DayTypeRow';
+import { longDate } from '../../ui/dates';
 import { Icon } from '../../ui/Icon';
 import { plain } from '../../ui/Markdown';
-import { c, m3, r, sp, t } from '../../ui/theme';
-import { longDate } from '../../ui/dates';
+import { ConfirmKey, Field, Key, Knob, Led, Meter, Module, ModuleHeader, NumberField, ScreenHeader, Seam } from '../../ui/kit';
+import { c, depth, r, space, type } from '../../ui/theme';
+import { useTabBarSpace } from '../../ui/tabBar';
 
 const shift = (d: string, n: number) => {
   const x = new Date(d + 'T12:00:00');
@@ -20,9 +22,21 @@ const shift = (d: string, n: number) => {
   return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
 };
 
-function MealRow({ meal, onChanged }: { meal: Meal; onChanged: () => void }) {
+const errText = (e: any) => {
+  const m = String(e?.message ?? e);
+  return /network|fetch|conex|offline|failed to/i.test(m) ? 'Sem conexão. A refeição fica salva; peça a estimativa depois.' : m;
+};
+
+function Thumb({ photo, size }: { photo: string; size: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: r.well, backgroundColor: c.well, boxShadow: depth.well, overflow: 'hidden' }}>
+      <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={{ width: size, height: size }} contentFit="cover" />
+    </View>
+  );
+}
+
+function MealRow({ meal, open, onToggle, onChanged }: { meal: Meal; open: boolean; onToggle: () => void; onChanged: () => void }) {
   const [photo, setPhoto] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useFocusEffect(useCallback(() => { mealPhoto(meal.id).then(setPhoto); }, [meal.id]));
@@ -31,56 +45,86 @@ function MealRow({ meal, onChanged }: { meal: Meal; onChanged: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await estimateMeal(meal.id);
+      await withCoachBusy(estimateMeal(meal.id));
     } catch (e: any) {
-      setErr(e?.message ?? String(e));
+      setErr(errText(e));
     } finally {
       setBusy(false);
       onChanged();
     }
   };
 
+  const time = meal.eaten_at.slice(11, 16);
+  const label = meal.text || 'Foto';
+  const readout = meal.kcal != null ? `${Math.round(meal.kcal)} kcal · ${Math.round(meal.protein_g ?? 0)} g` : null;
+  const spoken = `${time}, ${label}, ${meal.kcal != null ? `${Math.round(meal.kcal)} quilocalorias, ${Math.round(meal.protein_g ?? 0)} gramas de proteína` : 'sem estimativa'}, ${open ? 'expandido' : 'recolhido'}`;
+
   return (
-    <Card style={{ padding: sp(4), gap: sp(2) }}>
-      <Pressable onPress={() => setOpen(!open)}>
-        <Row style={{ alignItems: 'flex-start' }}>
-          {photo ? <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={{ width: 56, height: 56, borderRadius: r.lg }} contentFit="cover" /> : null}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={t.small}>{meal.eaten_at.slice(11, 16)}</Text>
-              {meal.kcal != null ? (
-                <Text style={[t.body, t.num, { fontSize: 16 }]}>{Math.round(meal.kcal)} kcal · {Math.round(meal.protein_g ?? 0)} g P</Text>
-              ) : busy ? <ActivityIndicator color={c.accent} size="small" /> : <Text style={[t.small, { color: c.warn }]}>sem estimativa</Text>}
-            </Row>
-            <Text style={t.body}>{meal.text || 'Foto'}</Text>
-            {meal.coach_note ? <Row style={{ alignItems: 'flex-start', gap: 4 }}><Icon name="sports" size={16} color={m3.primary} /><Text style={[t.small, { fontSize: 12, flex: 1 }]}>{plain(meal.coach_note)}</Text></Row> : null}
-            {err ? <Text style={[t.small, { color: c.bad }]}>{err}</Text> : null}
+    <View>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={spoken}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [{ minHeight: 56, paddingVertical: 10, flexDirection: 'row', alignItems: 'flex-start', gap: space.row }, pressed && { opacity: 0.7 }]}
+      >
+        {photo ? <Thumb photo={photo} size={48} /> : null}
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={type.label} maxFontSizeMultiplier={2}>{time}</Text>
+            <View style={{ flex: 1 }} />
+            {readout ? (
+              <Text style={[type.label, { color: c.ink }]} maxFontSizeMultiplier={2}>{readout}</Text>
+            ) : busy ? (
+              <Text style={type.label} maxFontSizeMultiplier={2}>Estimando…</Text>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Led state="off" />
+                <Text style={type.label} maxFontSizeMultiplier={2}>Sem estimativa</Text>
+              </View>
+            )}
           </View>
-        </Row>
+          <Text style={type.body} numberOfLines={open ? undefined : 2}>{label}</Text>
+          {meal.coach_note ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+              <Icon name="subdirectory_arrow_right" size={16} color={c.ink2} />
+              <Text style={[type.small, { flex: 1 }]} numberOfLines={open ? undefined : 1}>{plain(meal.coach_note)}</Text>
+            </View>
+          ) : null}
+          {err ? <Text style={type.small}>{err}</Text> : null}
+        </View>
+        <Icon name={open ? 'expand_less' : 'expand_more'} size={24} color={c.ink2} />
       </Pressable>
-      {meal.kcal == null && !busy ? <Button title="Pedir estimativa ao coach" icon="auto_awesome" kind="ghost" small onPress={estimate} /> : null}
-      {open ? (
-        <View style={{ gap: sp(2), marginTop: sp(1) }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={t.small}>kcal</Text>
-            <Stepper value={meal.kcal} step={50} width={70} onChange={(v) => editMeal(meal, { kcal: v }).then(onChanged)} />
-          </Row>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={t.small}>proteína g</Text>
-            <Stepper value={meal.protein_g} step={5} width={70} onChange={(v) => editMeal(meal, { protein_g: v }).then(onChanged)} />
-          </Row>
-          {meal.carbs_g != null ? <Text style={t.small}>carboidratos {Math.round(meal.carbs_g)} g · gordura {Math.round(meal.fat_g ?? 0)} g</Text> : null}
-          <Row style={{ justifyContent: 'space-between' }}>
-            {meal.kcal != null ? <Button title={busy ? 'Estimando…' : 'Estimar de novo'} kind="ghost" small onPress={estimate} disabled={busy} /> : <View />}
-            <ConfirmButton title="Apagar" confirmTitle="Toque de novo" icon="delete" small onConfirm={() => softDelete('meals', meal.id).then(onChanged)} />
-          </Row>
+
+      {meal.kcal == null && !busy ? (
+        <View style={{ paddingBottom: 12, alignItems: 'flex-start' }}>
+          <Key title="Pedir estimativa ao coach" icon="edit_note" onPress={estimate} />
         </View>
       ) : null}
-    </Card>
+
+      {open ? (
+        <View style={{ gap: space.row, paddingBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text style={type.small}>kcal</Text>
+            <NumberField value={meal.kcal} step={50} width={80} label="kcal" onChange={(v) => editMeal(meal, { kcal: v }).then(onChanged)} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text style={type.small}>proteína g</Text>
+            <NumberField value={meal.protein_g} step={5} width={80} label="proteína em gramas" onChange={(v) => editMeal(meal, { protein_g: v }).then(onChanged)} />
+          </View>
+          {meal.carbs_g != null ? <Text style={type.small}>carboidratos {Math.round(meal.carbs_g)} g · gordura {Math.round(meal.fat_g ?? 0)} g</Text> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.pairGap, flexWrap: 'wrap' }}>
+            {meal.kcal != null ? <Key title={busy ? 'Estimando…' : 'Estimar de novo'} onPress={estimate} disabled={busy} /> : <View />}
+            <ConfirmKey title="Apagar" confirmTitle="Toque de novo para apagar" icon="delete" onConfirm={() => softDelete('meals', meal.id).then(onChanged)} />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 export default function Food() {
+  const tabSpace = useTabBarSpace();
   const [date, setDate] = useState(todayIso());
   const [meals, setMeals] = useState<Meal[]>([]);
   const [favs, setFavs] = useState<Meal[]>([]);
@@ -89,6 +133,7 @@ export default function Food() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [ms, recent, fp] = await Promise.all([mealsOn(date), recentMeals(), foodPlan(date)]);
@@ -117,9 +162,9 @@ export default function Food() {
       setPhoto(null);
       await load();
       try {
-        await estimateMeal(m.id);
+        await withCoachBusy(estimateMeal(m.id));
       } catch (e: any) {
-        setMsg(`Salvo. ${e?.message ?? e}`);
+        setMsg(`Salvo. ${errText(e)}`);
       }
     } finally {
       setBusy(false);
@@ -138,73 +183,124 @@ export default function Food() {
   const targets: Targets = food?.plan.target ?? DEFAULT_TARGETS;
   const why = food?.plan.why ? (isToday ? food.plan.why : food.plan.why.replace(/de hoje/g, 'do dia')) : null;
   const v = verdict(tot, targets, isToday ? new Date().getHours() : null);
-  const toneColor = { good: c.good, warn: c.warn, bad: c.bad, none: c.muted }[v.tone];
+  const overKcal = Math.round(tot.kcal - targets.kcal);
+  const canAdd = !busy && (!!text.trim() || !!photo);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: sp(5), paddingBottom: sp(10), gap: sp(4) }} keyboardShouldPersistTaps="handled">
-      <ScreenHeader
-        title="Comida"
-        sub={isToday ? 'Hoje' : longDate(date)}
-        right={
-          <Row>
-            <IconButton name="chevron_left" label="Dia anterior" onPress={() => setDate(shift(date, -1))} />
-            <IconButton name="chevron_right" label="Próximo dia" disabled={isToday} onPress={() => setDate(shift(date, 1))} />
-          </Row>
-        }
-      />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: space.margin, paddingBottom: tabSpace, gap: space.gap }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScreenHeader kicker="03 Comida" title="Comida" />
 
-      <Card kind="high">
-        {food ? <DayTypeRow plan={food.plan} date={date} workout={food.workoutToday} today={isToday} onChange={load} /> : null}
-        <Bar label="Proteína" value={tot.protein} target={targets.protein} unit="g" big />
-        <Bar label="Calorias" value={tot.kcal} target={targets.kcal} unit="kcal" />
-        <Text style={[t.label, { color: toneColor }]}>{v.text}{tot.unknown && tot.unknown < tot.meals ? ` (${tot.unknown} ${tot.unknown > 1 ? 'refeições' : 'refeição'} sem estimativa)` : ''}</Text>
-        {why ? (
-          <Row style={{ alignItems: 'flex-start', gap: sp(2) }}>
-            <Icon name="balance" size={18} color={m3.primary} />
-            <Text style={[t.small, { flex: 1 }]}>{why}</Text>
-          </Row>
-        ) : null}
-        {food ? (
-          <Row style={{ alignItems: 'flex-start', gap: sp(2) }}>
-            <Icon name="date_range" size={18} color={m3.onSurfaceVariant} />
-            <Text style={[t.small, { flex: 1 }]}>{weekLine(food.week)}</Text>
-          </Row>
-        ) : null}
-      </Card>
-
-      <Card>
-        <Label icon="add_circle">Adicione o que você comeu</Label>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          placeholder='ex.: "2 ovos, abacate, 2 fatias de pão de fermentação natural"'
-          placeholderTextColor={c.faint}
-          multiline
-          style={[inputStyle, { minHeight: 64 }]}
-        />
-        {photo ? (
-          <Row>
-            <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={{ width: 72, height: 72, borderRadius: r.lg }} contentFit="cover" />
-            <Pressable onPress={() => setPhoto(null)}><Text style={t.small}>remover foto</Text></Pressable>
-          </Row>
-        ) : null}
-        <Row>
-          <View style={{ flex: 1 }}><Button title="Foto" icon="photo_camera" kind="ghost" small onPress={takePhoto('camera')} /></View>
-          <View style={{ flex: 1 }}><Button title="Galeria" icon="photo_library" kind="ghost" small onPress={takePhoto('library')} /></View>
-        </Row>
-        <Button title={busy ? 'O coach está estimando…' : 'Adicionar refeição'} icon={busy ? undefined : 'check'} onPress={add} disabled={busy || (!text.trim() && !photo)} />
-        {msg ? <Text style={[t.small, { color: c.warn }]}>{msg}</Text> : null}
-        {favs.length ? (
-          <View style={{ gap: sp(2), marginTop: sp(1) }}>
-            <Label icon="replay">De novo · mesmos números, sem precisar do coach</Label>
-            <Row style={{ flexWrap: 'wrap' }}>
-              {favs.map((f) => <Chip key={f.id} label={`${f.text} · ${Math.round(f.protein_g ?? 0)} g P`} onPress={() => again(f)} />)}
-            </Row>
+        <Module style={{ gap: space.row }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.pairGap }}>
+            <Key icon="chevron_left" label="Dia anterior" onPress={() => setDate(shift(date, -1))} />
+            <Text style={[type.body, { flex: 1, textAlign: 'center' }]} maxFontSizeMultiplier={2}>{isToday ? 'Hoje' : longDate(date)}</Text>
+            <Key icon="chevron_right" label="Próximo dia" disabled={isToday} onPress={() => setDate(shift(date, 1))} />
           </View>
-        ) : null}
-      </Card>
+          <Seam />
+          {food ? <DayTypeRow plan={food.plan} date={date} workout={food.workoutToday} today={isToday} onChange={load} /> : null}
+          <Seam />
 
-      {meals.map((m) => <MealRow key={m.id + m.updated_at} meal={m} onChanged={load} />)}
-    </ScrollView>
+          <Text style={type.label} maxFontSizeMultiplier={2}>Proteína</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text style={[type.stat, { color: c.ink }]} maxFontSizeMultiplier={1.3}>{Math.round(tot.protein)}</Text>
+            <Text style={[type.label, { color: c.ink, fontSize: 18 }]} maxFontSizeMultiplier={1.3}>/ {Math.round(targets.protein)} g</Text>
+          </View>
+          <Meter value={tot.protein} target={targets.protein} unit="g" label="Proteína" fill="food" hideReadout />
+          <Meter value={tot.kcal} target={targets.kcal} unit="kcal" label="Calorias" fill="ink" />
+          {overKcal > 0 && tot.kcal > targets.kcal * 1.08 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Led state="notice" />
+              <Text style={[type.small, { color: c.ink }]}>Passou {thousands(overKcal)} kcal</Text>
+            </View>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
+            {v.tone === 'warn' ? <Led state="notice" /> : v.tone === 'none' ? <Led state="off" /> : <Led state="on" color={c.ink} />}
+            <Text style={[type.small, { color: c.ink, flex: 1 }]} accessibilityLiveRegion="polite">
+              {v.text}{tot.unknown && tot.unknown < tot.meals ? ` (${tot.unknown} ${tot.unknown > 1 ? 'refeições' : 'refeição'} sem estimativa)` : ''}
+            </Text>
+          </View>
+          {why ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+              <Icon name="subdirectory_arrow_right" size={16} color={c.ink2} />
+              <Text style={[type.small, { flex: 1 }]}>{why}</Text>
+            </View>
+          ) : null}
+          {food ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+              <Icon name="subdirectory_arrow_right" size={16} color={c.ink2} />
+              <Text style={[type.small, { flex: 1 }]}>{weekLine(food.week)}</Text>
+            </View>
+          ) : null}
+        </Module>
+
+        <Module style={{ gap: space.row }}>
+          <Field
+            label="Refeição"
+            value={text}
+            onChangeText={setText}
+            placeholder='ex.: "2 ovos, abacate, 2 fatias de pão de fermentação natural"'
+            multiline
+            inputStyle={{ minHeight: 64 }}
+          />
+          {photo ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.row }}>
+              <Thumb photo={photo} size={72} />
+              <Key title="Remover foto" variant="quiet" onPress={() => setPhoto(null)} />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.pairGap }}>
+            <Key icon="photo_camera" label="Tirar foto" onPress={takePhoto('camera')} />
+            <Key icon="photo_library" label="Escolher da galeria" onPress={takePhoto('library')} />
+            <View style={{ flex: 1 }} />
+            <Knob color="food" size="sm" icon="add" label="Adicionar refeição" disabled={!canAdd} onPress={add} />
+          </View>
+          {busy ? (
+            <Text style={type.small} accessibilityLiveRegion="polite">O coach está estimando…</Text>
+          ) : null}
+          {msg ? <Text style={type.small}>{msg}</Text> : null}
+
+          {favs.length ? (
+            <>
+              <Seam />
+              <Text style={type.label} maxFontSizeMultiplier={2}>De novo · mesmos números, sem o coach</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ gap: space.keyGap, paddingVertical: 4, paddingRight: 4 }}>
+                {favs.map((f) => (
+                  <Key
+                    key={f.id}
+                    title={`${f.text} · ${Math.round(f.protein_g ?? 0)} g`}
+                    label={`Repetir ${f.text}, ${Math.round(f.protein_g ?? 0)} gramas de proteína`}
+                    onPress={() => again(f)}
+                  />
+                ))}
+              </ScrollView>
+            </>
+          ) : null}
+        </Module>
+
+        {meals.length ? (
+          <Module>
+            <ModuleHeader title="Refeições" right={<Text style={[type.label, { color: c.ink }]}>{meals.length}</Text>} />
+            {meals.map((m, i) => (
+              <View key={m.id + m.updated_at}>
+                {i ? <Seam /> : null}
+                <MealRow meal={m} open={openId === m.id} onToggle={() => setOpenId(openId === m.id ? null : m.id)} onChanged={load} />
+              </View>
+            ))}
+          </Module>
+        ) : (
+          <Module>
+            <Text style={type.small}>
+              Nada registrado {isToday ? 'hoje' : 'neste dia'}. Meta: {thousands(targets.kcal)} kcal{food ? ` · ${food.plan.train ? 'dia de treino' : 'descanso'}` : ''}.
+            </Text>
+          </Module>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

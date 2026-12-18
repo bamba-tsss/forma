@@ -1,27 +1,42 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import { all, TABLE_NAMES, todayIso } from '../../db';
-import { blockState, counts, openProposal, type BlockState } from '../../data';
-import type { BlockProposal } from '../../logic/types';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { all, kvGet, kvSet, TABLE_NAMES, todayIso } from '../../db';
+import { counts } from '../../data';
 import { currentEmail, signIn, signOut, syncConfigured, syncNow } from '../../sync';
-import { askBlockProposal, getGoals, setGoals } from '../../coach';
+import { getGoals, setGoals } from '../../coach';
 import { askPermission, getNotifyPrefs, notificationsAvailable, permissionGranted, setNotifyPrefs, type NotifyPrefs } from '../../notify';
 import { DEFAULT_GOALS, KCAL_FLOOR, thousands, type Goals } from '../../logic/food';
-import { Button, Card, inputStyle, Label, ListItem, Row, ScreenHeader, Stepper, Switch } from '../../ui/kit';
-import { m3, sp, t } from '../../ui/theme';
-import { ThinkingStates } from '../../ui/motion';
-import { dateTime, dayMonth as niceDate } from '../../ui/dates';
+import { ConfirmKey, Field, Key, Led, LedLabel, Module, ModuleHeader, NumberField, ScreenHeader, Seam, Switch } from '../../ui/kit';
+import { c, space, type } from '../../ui/theme';
+import { dateTime } from '../../ui/dates';
 
-const REMINDERS: { key: keyof NotifyPrefs; title: string; sub: string; icon: 'accessibility_new' | 'nutrition' | 'insights' | 'event_upcoming' | 'fitness_center' }[] = [
-  { key: 'morning', title: 'Check da lombar de manhã', sub: '8:30, só se ainda não tiver feito', icon: 'accessibility_new' },
-  { key: 'train', title: 'Dia de treino de manhã', sub: '9:00: vai treinar hoje? Marque "Treino hoje" para a meta de treino', icon: 'fitness_center' },
-  { key: 'evening', title: 'Proteína à noite', sub: '20:30, com o que ainda falta hoje', icon: 'nutrition' },
-  { key: 'weekly', title: 'Balanço de domingo', sub: '18:00, o coach olha a semana', icon: 'insights' },
-  { key: 'block', title: 'Fim do bloco', sub: 'Quando começa o último ciclo e quando começa um bloco novo', icon: 'event_upcoming' },
+const REMINDERS: { key: keyof NotifyPrefs; title: string; sub: string }[] = [
+  { key: 'morning', title: 'Check da lombar de manhã', sub: '8:30, só se ainda não tiver feito' },
+  { key: 'train', title: 'Dia de treino de manhã', sub: '9:00: vai treinar hoje? Marque "Treino hoje" para a meta de treino' },
+  { key: 'evening', title: 'Proteína à noite', sub: '20:30, com o que ainda falta hoje' },
+  { key: 'weekly', title: 'Balanço de domingo', sub: '18:00, o coach olha a semana' },
+  { key: 'block', title: 'Fim do bloco', sub: 'Quando começa o último ciclo e quando começa um bloco novo' },
 ];
+
+/** Isometric prep seconds: kv, phone only. The workout screen reads the same key. */
+export const ISO_PREP_KEY = 'iso_prep_s';
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** A goal row: label left, number field right. The field never shrinks; the label wraps. */
+function GoalRow({ title, label, value, step, unit, onChange, min = 0, max }: {
+  title: string; label: string; value: number; step: number; unit: string; onChange: (v: number) => void; min?: number; max?: number;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={type.body} maxFontSizeMultiplier={2}>{title}</Text>
+      <NumberField label={label} value={value} step={step} unit={unit} min={min} width={84}
+        onChange={(v) => onChange(clamp(v ?? value, min, max ?? Infinity))} />
+    </View>
+  );
+}
 
 export default function Settings() {
   const [info, setInfo] = useState<Record<string, number>>({});
@@ -29,15 +44,13 @@ export default function Settings() {
   const [password, setPassword] = useState('');
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [goals, setG] = useState<Goals>(DEFAULT_GOALS);
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [allowed, setAllowed] = useState(false);
-  const [bs, setBs] = useState<BlockState>(null);
-  const block = bs?.block ?? null;
-  const [proposal, setProposal] = useState<BlockProposal | null>(null);
-  const [blockBusy, setBlockBusy] = useState(false);
-  const [blockErr, setBlockErr] = useState<string | null>(null);
+  const [prep, setPrep] = useState(5);
   const saveGoals = (v: Goals) => { setG(v); setGoals(v); };
+  const savePrep = (v: number) => { setPrep(v); kvSet(ISO_PREP_KEY, String(v)); };
 
   const load = useCallback(() => {
     counts().then(setInfo);
@@ -45,19 +58,21 @@ export default function Settings() {
     getGoals().then(setG);
     getNotifyPrefs().then(setPrefs);
     permissionGranted().then(setAllowed);
-    blockState().then(setBs);
-    openProposal().then(setProposal);
+    kvGet(ISO_PREP_KEY).then((v) => { const n = Number(v); if (v != null && n >= 5 && n <= 15) setPrep(n); });
   }, []);
   useFocusEffect(load);
 
   const run = (f: () => Promise<any>) => async () => {
-    setMsg('Trabalhando… (a primeira sincronização envia tudo e pode levar um minuto)');
+    setBusy(true);
+    setMsg('Trabalhando… a primeira sincronização envia tudo e pode levar um minuto.');
     try {
       const out = await f();
-      if (typeof out === 'string') setMsg(out);
+      setMsg(typeof out === 'string' ? out : null);
       load();
     } catch (e: any) {
       setMsg(e?.message ?? String(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -67,20 +82,6 @@ export default function Settings() {
     const next = { ...prefs, [k]: v };
     setPrefs(next);
     await setNotifyPrefs(next);
-  };
-
-  const planBlock = async () => {
-    setBlockBusy(true);
-    setBlockErr(null);
-    try {
-      const p = await askBlockProposal();
-      router.push(`/block/${p.id}`);
-    } catch (e: any) {
-      setBlockErr(e?.message ?? String(e));
-    } finally {
-      setBlockBusy(false);
-      load();
-    }
   };
 
   const backup = async () => {
@@ -93,112 +94,107 @@ export default function Settings() {
       a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.download = name;
       a.click();
-      return 'Backup baixado';
+      return 'BACKUP BAIXADO';
     }
     const path = FileSystem.cacheDirectory + name;
     await FileSystem.writeAsStringAsync(path, json);
     await Sharing.shareAsync(path, { mimeType: 'application/json' });
-    return 'Backup pronto';
+    return 'BACKUP PRONTO';
   };
 
+  const isBackup = msg?.startsWith('BACKUP');
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: sp(5), paddingBottom: sp(10), gap: sp(4) }} keyboardShouldPersistTaps="handled">
-      <ScreenHeader title="Mais" />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.margin, paddingBottom: space.margin, gap: space.gap }} keyboardShouldPersistTaps="handled">
+        <ScreenHeader kicker="PERFIL" title="Perfil" back />
 
-      <Card>
-        <Label icon="calendar_month">Bloco de treino</Label>
-        {block ? (
-          <>
-            <Text style={t.h2}>{block.name}</Text>
-            <Text style={t.small}>
-              {bs?.status.over ? `Os ${block.weeks} ciclos concluídos` : `Ciclo ${bs?.status.cycle} de ${block.weeks}`} · {bs?.status.done} sessões desde {niceDate(block.start_date)} · ciclo de deload {block.deload_weeks.join(', ')}
-            </Text>
-          </>
-        ) : <Text style={t.small}>Nenhum bloco ainda.</Text>}
-        {proposal ? (
-          <Button title={proposal.status === 'approved' ? `${proposal.name}: aprovado, começa ${niceDate(proposal.start_date)}` : `Revisar ${proposal.name}`} icon="event_upcoming" kind="ghost" onPress={() => router.push(`/block/${proposal.id}`)} />
-        ) : blockBusy ? (
-          <Row><ActivityIndicator color={m3.primary} /><ThinkingStates style={t.small} states={['Lendo 4 semanas de treino…', 'Checando joelho, lombar e estagnações…', 'Escrevendo o próximo bloco…', 'Quase lá, cerca de um minuto no total…']} /></Row>
-        ) : (
-          <Button title="Planejar o próximo bloco agora" icon="auto_awesome" kind="ghost" onPress={planBlock} />
-        )}
-        {blockErr ? <Text style={[t.small, { color: m3.warn }]}>{blockErr}</Text> : null}
-        <Text style={[t.small, { fontSize: 13 }]}>Normalmente isso aparece em Hoje quando começa o último ciclo.</Text>
-      </Card>
+        <Module style={{ gap: 16 }}>
+          <ModuleHeader title="Conta e sincronização" />
+          {!syncConfigured ? (
+            <Text style={type.body}>O banco online ainda não está conectado. Tudo fica salvo neste celular.</Text>
+          ) : signedIn ? (
+            <>
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Led state="on" />
+                  <Text style={[type.body, { flex: 1 }]} maxFontSizeMultiplier={2}>{signedIn}</Text>
+                </View>
+                <Text style={type.small} accessibilityLiveRegion="polite">
+                  {info.unsynced ? `${info.unsynced} alterações esperando envio` : 'tudo enviado'}
+                  {info.lastSync ? ` · última sincronização ${dateTime(info.lastSync)}` : ''}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.pairGap }}>
+                <Key title="Sincronizar agora" icon="sync" disabled={busy} onPress={run(syncNow)} />
+                <ConfirmKey variant="quiet" title="Sair" icon="logout" confirmTitle="Toque de novo para sair deste celular" onConfirm={run(signOut)} />
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={type.body}>Entre com o e-mail e a senha da sua conta.</Text>
+              <Field label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+                autoComplete="email" textContentType="emailAddress" importantForAutofill="yes" />
+              <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+                autoComplete="current-password" textContentType="password" importantForAutofill="yes" />
+              <Key variant="signal" size="lg" wide icon="login" title={busy ? 'Entrando' : 'Entrar'} disabled={busy || !email.trim() || !password}
+                onPress={run(async () => { await signIn(email.trim(), password); setPassword(''); return syncNow(); })} />
+            </>
+          )}
+          {msg && !isBackup ? <Text style={[type.small, { color: c.ink }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
 
-      <Card>
-        <Label icon="notifications">Lembretes</Label>
-        {!notificationsAvailable ? (
-          <Text style={t.small}>{Platform.OS === 'web' ? 'Os lembretes só funcionam no app Android.' : 'Os lembretes precisam da próxima versão do app (um APK novo). O resto já funciona.'}</Text>
-        ) : !allowed ? (
-          <>
-            <Text style={t.small}>O Android pergunta uma vez se o Forma pode enviar notificações.</Text>
-            <Button title="Permitir notificações" icon="notifications_active" onPress={async () => { setAllowed(await askPermission()); await setNotifyPrefs(prefs ?? (await getNotifyPrefs())); }} />
-          </>
-        ) : null}
-        {prefs ? REMINDERS.map((x) => (
-          <ListItem key={x.key} icon={x.icon} title={x.title} sub={x.sub}
-            right={<Switch value={prefs[x.key]} onChange={(v) => toggle(x.key, v)} label={x.title} />} />
-        )) : null}
-      </Card>
+          <Seam />
+          <ModuleHeader title="Neste celular" />
+          <Text style={[type.label, { color: c.ink }]} maxFontSizeMultiplier={2}>
+            {info.workouts ?? 0} TREINOS · {thousands(info.sets ?? 0)} SÉRIES · {info.measurements ?? 0} MEDIDAS · {info.exercises ?? 0} EXERCÍCIOS
+          </Text>
+          <Key title="Exportar um arquivo de backup" icon="download" disabled={busy} onPress={run(backup)} />
+          {isBackup ? <LedLabel state="on" live>{msg}</LedLabel> : null}
+        </Module>
 
-      <Card>
-        <Label icon="nutrition">Metas diárias de comida</Label>
-        <Text style={t.small}>
-          Usadas nas barras de Comida e enviadas ao coach. O dia vira dia de treino sozinho quando você começa ou registra um treino
-          (ou com “Treino hoje”). Nenhum dia fica abaixo de {thousands(KCAL_FLOOR)} kcal.
-        </Text>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={t.body}>Calorias · descanso</Text>
-          <Stepper value={goals.rest} step={50} width={70} suffix="kcal" onChange={(v) => saveGoals({ ...goals, rest: v ?? goals.rest })} />
-        </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={t.body}>Calorias · dia de treino</Text>
-          <Stepper value={goals.train} step={50} width={70} suffix="kcal" onChange={(v) => saveGoals({ ...goals, train: v ?? goals.train })} />
-        </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={t.body}>Proteína (todo dia)</Text>
-          <Stepper value={goals.protein} step={5} width={70} suffix="g" onChange={(v) => saveGoals({ ...goals, protein: v ?? goals.protein })} />
-        </Row>
-      </Card>
+        <Module style={{ gap: 16 }}>
+          <ModuleHeader title="Metas de comida" />
+          <GoalRow title="Calorias · descanso" label="Calorias em dia de descanso" unit="KCAL" step={50} value={goals.rest}
+            onChange={(v) => saveGoals({ ...goals, rest: v })} />
+          <GoalRow title="Calorias · dia de treino" label="Calorias em dia de treino" unit="KCAL" step={50} value={goals.train}
+            onChange={(v) => saveGoals({ ...goals, train: v })} />
+          <GoalRow title="Proteína · todo dia" label="Proteína por dia" unit="G" step={5} value={goals.protein}
+            onChange={(v) => saveGoals({ ...goals, protein: v })} />
+          <Text style={type.small}>
+            O dia vira dia de treino sozinho quando você começa um treino. Nenhum dia fica abaixo de {thousands(KCAL_FLOOR)} kcal.
+          </Text>
+          <Seam />
+          <GoalRow title="Preparo do isométrico" label="Preparo do isométrico em segundos" unit="S" step={5} min={5} max={15} value={prep}
+            onChange={savePrep} />
+        </Module>
 
-      <Card onPress={() => router.push('/exercises')}>
-        <ListItem icon="exercise" title="Biblioteca de exercícios" sub="Seus exercícios com fotos e histórico, e mais de 800 para descobrir novos" right={<View />} />
-      </Card>
+        <Module style={{ gap: 12 }}>
+          <ModuleHeader title="Lembretes" />
+          {!notificationsAvailable ? (
+            <Text style={type.small}>{Platform.OS === 'web' ? 'Os lembretes só funcionam no app Android.' : 'Os lembretes precisam da próxima versão do app (um APK novo). O resto já funciona.'}</Text>
+          ) : !allowed ? (
+            <>
+              <Text style={type.small}>O Android pergunta uma vez se o Forma pode enviar notificações.</Text>
+              <Key title="Permitir notificações" icon="notifications_active"
+                onPress={async () => { setAllowed(await askPermission()); await setNotifyPrefs(prefs ?? (await getNotifyPrefs())); }} />
+            </>
+          ) : null}
+          {notificationsAvailable && prefs ? REMINDERS.map((x, i) => (
+            <View key={x.key}>
+              {i ? <Seam /> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={type.body} maxFontSizeMultiplier={2}>{x.title}</Text>
+                  <Text style={type.small} maxFontSizeMultiplier={2}>{x.sub}</Text>
+                </View>
+                <Switch value={prefs[x.key]} onChange={(v) => toggle(x.key, v)} label={`${x.title}, ${x.sub}`} />
+              </View>
+            </View>
+          )) : null}
+        </Module>
 
-      <Card>
-        <Label icon="cloud_sync">Sincronização online</Label>
-        {!syncConfigured ? (
-          <Text style={t.body}>O banco de dados online ainda não está conectado. Tudo fica salvo neste celular.</Text>
-        ) : signedIn ? (
-          <>
-            <Text style={t.body}>Conectado como {signedIn}</Text>
-            <Text style={t.small}>
-              {info.unsynced ? `${info.unsynced} alterações esperando envio` : 'Tudo enviado'}
-              {info.lastSync ? ` · última sincronização ${dateTime(info.lastSync)}` : ''}
-            </Text>
-            <Button title="Sincronizar agora" icon="sync" kind="ghost" onPress={run(syncNow)} />
-            <Button title="Sair" icon="logout" kind="link" onPress={run(signOut)} />
-          </>
-        ) : (
-          <>
-            <Text style={t.small}>Entre com o e-mail e a senha da sua conta do Coach.</Text>
-            <TextInput value={email} onChangeText={setEmail} placeholder="E-mail" autoCapitalize="none" keyboardType="email-address" placeholderTextColor={m3.outline} style={inputStyle} />
-            <TextInput value={password} onChangeText={setPassword} placeholder="Senha" secureTextEntry autoCapitalize="none" placeholderTextColor={m3.outline} style={inputStyle} />
-            <Button title="Entrar" icon="login" onPress={run(async () => { await signIn(email.trim(), password); setPassword(''); return syncNow(); })} />
-          </>
-        )}
-        {msg ? <Text style={[t.small, { color: m3.onSurface }]}>{msg}</Text> : null}
-      </Card>
-
-      <Card>
-        <Label icon="smartphone">Neste celular</Label>
-        <Text style={t.body}>{info.workouts ?? 0} treinos · {info.sets ?? 0} séries · {info.measurements ?? 0} medidas · {info.exercises ?? 0} exercícios seus</Text>
-        <Button title="Exportar um arquivo de backup" icon="download" kind="outlined" onPress={run(backup)} />
-      </Card>
-
-      <Text style={[t.small, { textAlign: 'center' }]}>Fotos dos exercícios: free-exercise-db (domínio público)</Text>
-    </ScrollView>
+        <Text style={[type.small, { textAlign: 'center' }]}>Fotos dos exercícios: free-exercise-db (domínio público)</Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
