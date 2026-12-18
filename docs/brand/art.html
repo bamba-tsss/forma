@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!--
+  Source of the README images (docs/brand/*.png). Open with ?v=hero, ?v=social or ?v=palette and
+  screenshot the #art element at 2x. Fonts come from node_modules (run `npm install` first).
+  Brand rules: .design/branding/forma/identity/logo-directions.md and brand-applications.md §8.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Hanken; font-weight: 300; src: url(../../node_modules/@expo-google-fonts/hanken-grotesk/300Light/HankenGrotesk_300Light.ttf); }
+  @font-face { font-family: Hanken; font-weight: 400; src: url(../../node_modules/@expo-google-fonts/hanken-grotesk/400Regular/HankenGrotesk_400Regular.ttf); }
+  @font-face { font-family: Hanken; font-weight: 500; src: url(../../node_modules/@expo-google-fonts/hanken-grotesk/500Medium/HankenGrotesk_500Medium.ttf); }
+  @font-face { font-family: Plex; font-weight: 500; src: url(../../node_modules/@expo-google-fonts/ibm-plex-sans-condensed/500Medium/IBMPlexSansCondensed_500Medium.ttf); }
+  :root { --ground: #F2F2F0; --object: #F7F7F5; --well: #E9E9E6; --seam: #DCDCD8; --ink: #141416; --ink2: #55555A; --ink3: #68686D; --signal: #FF5A1F; }
+  html, body { margin: 0; background: var(--ground); }
+  #art { position: relative; overflow: hidden; background: var(--ground); color: var(--ink); font-family: Hanken, sans-serif; }
+  .caps { font-family: Plex, sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink2); }
+  .lockup { display: flex; align-items: center; gap: 28px; }
+  .lockup img { border-radius: 50%; box-shadow: 0 1px 0 #fff inset, 0 10px 24px rgba(20,20,22,.10), 0 2px 4px rgba(20,20,22,.08); }
+  .word { font-weight: 300; letter-spacing: -0.02em; line-height: 1; }
+  .phone { position: absolute; width: 300px; border-radius: 34px; background: var(--object); padding: 10px;
+           box-shadow: 0 1px 0 #fff inset, 0 30px 60px rgba(20,20,22,.14), 0 6px 14px rgba(20,20,22,.08); }
+  .phone img { display: block; width: 100%; border-radius: 26px; }
+  .fig { position: absolute; font-size: 13px; }
+
+  /* README header: 1200 x 600 */
+  .hero { width: 1200px; height: 600px; }
+  .hero .copy { position: absolute; left: 72px; top: 150px; width: 470px; }
+  .hero .lockup img { width: 112px; height: 112px; }
+  .hero .word { font-size: 104px; }
+  .hero .tag { font-size: 34px; margin: 44px 0 14px; font-weight: 400; }
+  .hero .man { font-size: 20px; color: var(--ink2); }
+  .hero .desc { margin-top: 40px; font-size: 14px; }
+
+  /* GitHub social card: 1280 x 640 */
+  .social { width: 1280px; height: 640px; }
+  .social .copy { position: absolute; left: 96px; top: 200px; }
+  .social .lockup img { width: 150px; height: 150px; }
+  .social .word { font-size: 140px; }
+  .social .desc { margin-top: 46px; font-size: 26px; font-family: Hanken; text-transform: none; letter-spacing: 0; color: var(--ink2); }
+
+  /* Palette: 1200 x 360 */
+  .palette { width: 1200px; height: 310px; display: flex; gap: 22px; padding: 56px 64px; box-sizing: border-box; }
+  .sw { flex: 1; }
+  .chip { height: 150px; border-radius: 18px; box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 8px 18px rgba(20,20,22,.10), 0 1px 3px rgba(20,20,22,.08); }
+  .sw .name { margin-top: 16px; font-size: 18px; }
+  .sw .hex { margin-top: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="art"></div>
+<script>
+  const v = new URLSearchParams(location.search).get('v') || 'hero';
+  const art = document.getElementById('art');
+  const shot = (n) => `../screenshots/${n}.png`;
+  const lockup = `<div class="lockup"><img src="../../assets/icon.png" alt=""><span class="word">forma</span></div>`;
+  if (v === 'hero') {
+    art.className = 'hero';
+    art.innerHTML = `
+      <div class="copy">${lockup}
+        <div class="tag">Train the body you have.</div>
+        <div class="man">Your body, your rules, your code.</div>
+        <div class="caps desc">Android · Claude coach · open source</div>
+      </div>
+      <div class="phone" style="left:600px; top:70px; transform: rotate(-3deg)"><img src="${shot('hoje')}"></div>
+      <div class="phone" style="left:850px; top:120px; transform: rotate(2deg)"><img src="${shot('treino-ativo')}"></div>`;
+  } else if (v === 'social') {
+    art.className = 'social';
+    art.innerHTML = `
+      <div class="copy">${lockup}<div class="caps desc">a training instrument for one body</div></div>
+      <div class="phone" style="left:880px; top:90px; width:320px; transform: rotate(3deg)"><img src="${shot('treino-ativo')}"></div>`;
+  } else {
+    art.className = 'palette';
+    const sw = [['Ground', '#F2F2F0'], ['Object', '#F7F7F5'], ['Well', '#E9E9E6'], ['Ink', '#141416'],
+                ['Signal', '#FF5A1F'], ['Done', '#1A9558'], ['Food', '#FFC21A'], ['Back', '#2E7CF6']];
+    art.innerHTML = sw.map(([n, h]) => `<div class="sw"><div class="chip" style="background:${h}"></div>
+      <div class="name">${n}</div><div class="caps hex">${h}</div></div>`).join('');
+  }
+</script>
+</body>
+</html>

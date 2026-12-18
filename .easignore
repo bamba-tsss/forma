@@ -50,3 +50,4 @@ CLAUDE.local.md
 scripts/my_data.py
 supabase/functions/coach/brain.ts
 backups/
+assets/data/seed.demo.json

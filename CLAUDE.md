@@ -104,6 +104,11 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
 `assets/data/seed.json` (built by `scripts/build_data.py`) is only used in the local **web** preview:
 `metro.config.js` resolves `@seed` to it only for `platform === 'web'`; Android bundles always get
 `seed.empty.json`. Real installs start empty and pull from Supabase.
+Without `seed.json`, or with `FORMA_DEMO=1`, the web preview loads `assets/data/seed.demo.json`: a made-up
+athlete (`python3 -I scripts/build_demo_seed.py`, dated up to the day it runs). README screenshots
+(`docs/screenshots/`) and images (`docs/brand/`, rendered from `docs/brand/art.html`) use only that demo
+data: never take screenshots of a real account. The "demo" entry in `.claude/launch.json` (port 8102)
+serves it.
 
 ## Commands
 - `npm test` (logic tests), `npm run typecheck`, `npx expo lint`

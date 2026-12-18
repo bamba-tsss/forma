@@ -29,6 +29,23 @@
       "env": {
         "CI": "1"
       }
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8102"
+      ],
+      "port": 8102,
+      "autoPort": false,
+      "env": {
+        "CI": "1",
+        "FORMA_DEMO": "1"
+      }
     }
   ]
 }

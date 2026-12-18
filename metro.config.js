@@ -14,15 +14,17 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
   middleware(req, res, next);
 };
 
-// '@seed' = your own history for the local WEB preview only (git-ignored, never uploaded to EAS).
-// Phone bundles (APK builds and `eas update`, which bundle locally) always get the empty file,
-// so personal health data never ships inside an update. The phone gets everything from the online database.
+// '@seed' = data for the local WEB preview only. Your own history (assets/data/seed.json, git-ignored, never
+// uploaded to EAS) if you built one; otherwise, or with FORMA_DEMO=1, a made-up demo athlete
+// (assets/data/seed.demo.json, scripts/build_demo_seed.py). Phone bundles (APK builds and `eas update`)
+// always get the empty file, so personal health data never ships inside an update.
 const seedFile = path.join(__dirname, 'assets/data/seed.json');
+const demoSeed = path.join(__dirname, 'assets/data/seed.demo.json');
 const emptySeed = path.join(__dirname, 'assets/data/seed.empty.json');
+const webSeed = !process.env.FORMA_DEMO && fs.existsSync(seedFile) ? seedFile : fs.existsSync(demoSeed) ? demoSeed : emptySeed;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === '@seed') {
-    const useSeed = platform === 'web' && fs.existsSync(seedFile);
-    return { type: 'sourceFile', filePath: useSeed ? seedFile : emptySeed };
+    return { type: 'sourceFile', filePath: platform === 'web' ? webSeed : emptySeed };
   }
   return context.resolveRequest(context, moduleName, platform);
 };
