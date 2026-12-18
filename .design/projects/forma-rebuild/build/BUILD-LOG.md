@@ -440,3 +440,12 @@ npm test 59 pass; expo lint on both files clean; typecheck clean for both files 
 - Fixes after the web-preview check: Sheet a11y focus guarded on web; KeyGroup labels wrap (2 lines, 4 dp padding); Meter readout pt-BR thousands; Treino caption duplicate; routine names 2 lines; kickers 04 Corpo / Coach (no number); whole-minute durations read "5 min".
 - Comments no longer name the user.
 - Checks: npm test 59/59, typecheck clean, lint 0 errors (1 pre-existing require warning in _layout.tsx).
+
+---
+
+## After the build (18 Dec)
+- Tab bar floats with no background; coach sphere fills its button; selected tab in signal orange (`src/app/(tabs)/_layout.tsx`, `src/ui/tabBar.ts`, tab screens' bottom padding).
+- Success check on the done key (`SuccessCheck` in `src/ui/SetModule.tsx`), `SubtleNumber` rolling digits (`src/ui/motion.tsx`) in `RestBar` and `WorkoutStrip`.
+- Launch screen uses the two-arc f (`expo-splash-screen` in `app.json`); `expo-asset`, `expo-font` added; `npx expo install --fix`; router `anchor`.
+- `.easignore` keeps personal files out of EAS uploads. APK 1.1.0 build 3df5ed1c started.
+- Checks: npm test 59/59, typecheck clean, lint 0 errors, expo-doctor 20/20.

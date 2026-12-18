@@ -27,8 +27,8 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
 ## How it's built
 - Expo SDK 58, expo-router, expo-sqlite, Supabase. Routes in `src/app/`, logic in `src/logic/` (pure TS,
   `npm test`), local DB `src/db.ts`, queries `src/data.ts`, sync `src/sync.ts`, UI kit `src/ui/`.
-- Icons: `src/ui/Icon.tsx` (Material Symbols Rounded). No emoji or text glyphs as icons.
-  Motion tokens in `src/ui/theme.ts`.
+- Icons: `src/ui/Icon.tsx` (Material Symbols Rounded, weight 300; Filled only for the selected tab and
+  the done `check_circle`). No emoji or text glyphs as icons. Motion tokens in `src/ui/theme.ts`.
 - Phone-first: everything is saved in SQLite on the phone (works offline); `dirty` rows are pushed to
   Supabase and changes pulled by `synced_at`. Last edit wins. Trigger `a_keep_newer` (migration 0006)
   keeps the server row when an upsert brings an older `updated_at`.
@@ -60,7 +60,7 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   offline. No "Sync" button.
 - **Booleans:** SQLite stores 0/1, Postgres true/false. Boolean columns are listed under `bool` in `TABLES`
   (`db.ts`); a new boolean column must be added there.
-- **No system pop-ups** (`Alert`/`window.confirm`): destructive actions use `ConfirmButton` (`kit.tsx`).
+- **No system pop-ups** (`Alert`/`window.confirm`): destructive actions use `ConfirmKey` (`kit.tsx`, tap twice).
 - **Coach text is Markdown:** render with `Markdown` (`src/ui/Markdown.tsx`); one-line previews use `plain()`.
 - **Back always works:** `_layout.tsx` sets `unstable_settings.anchor = '(tabs)'`.
 - **Sign-out** uses `scope: 'local'` (the default global sign-out revokes the phone's session too).
@@ -68,6 +68,37 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   need `KeyboardAvoidingView behavior="padding"` on both platforms.
 - **Fonts:** use `f.*` families, never `fontWeight` (Android fakes bold from the regular file).
 - **Colors** are `ColorValue`: never build colors by string concatenation or interpolate them in `Animated`.
+
+## Design (Forma brand, since 1.1.0)
+- Brand book: `.design/branding/forma/patterns/STYLE.md` (rules) and `guidelines.html`; the redesign
+  project (decisions, prototype, critiques, build log) is `.design/projects/forma-rebuild/`. The
+  decisions under "Decisions" in its `STATE.md` are binding.
+- Tokens in `src/ui/theme.ts`: surfaces `c.ground` #F2F2F0 → `c.object` #F7F7F5 → `c.highlight` #FFFFFF,
+  ink #141416, **one signal orange #FF5A1F per screen** (the next thing to press), done green, food yellow,
+  back blue, red only for body warnings. Depth comes from `depth.*` box shadows; light falls from the
+  top-left and never moves.
+- Fonts: Hanken Grotesk (text, numbers), IBM Plex Sans Condensed in caps (labels, `type.label`). No monospace.
+- Kit (`src/ui/kit.tsx`): `Key`, `ConfirmKey`, `KeyGroup`, `Knob`, `Led`, `Well`, `Field`, `Meter`, `Module`,
+  `Seam`, `StatusRow`, `ProfileKey`, `ScreenHeader`, `Sheet` (host modal|inline), `Switch`, `NumberField`.
+  −/+ pairs sit `space.pairGap` (12 dp) apart and keys never shrink.
+- Navigation (`src/app/(tabs)/_layout.tsx`): four tabs (hoje · treino · comida · corpo) in a white pill that
+  floats over the content (no bar background; selected tab in signal orange), plus the coach as its own
+  round button (`CoachSphere`, colours drift; faster while it answers). Tab screens pad their bottom with
+  `useTabBarSpace()` (`src/ui/tabBar.ts`). Perfil (`settings`) is a tab route hidden from the bar, opened by
+  the profile key; the bar is hidden there.
+- Workout screen (`src/app/workout/[id].tsx`): one exercise or superset at a time, order from
+  `src/logic/sequence.ts` (tested: supersets run in rounds starting on the first exercise, each warm-up
+  right before its own first set, no rest between exercises of a round). Dials (`Dial.tsx`, gesture-handler
+  + Reanimated) sit under the active set; only the dial's mark layer rotates, never its shadow.
+  `SetModule`, `RestBar`, `WorkoutStrip` (FEITO / rest / A SEGUIR), clock maths in `src/logic/clock.ts`.
+- Motion (`src/ui/motion.tsx`, transitions.dev recipes ported to RN Animated; no blur, no bounce):
+  `SwapText`, `ThinkingStates`, `SubtleNumber` (rest-timer digits), the success check on the done key
+  (`SetModule.tsx`). Haptics: `tick('select'|'press'|'done')` (expo-haptics, guarded). Respect
+  `useReduceMotion()`. Soft press = scale 0.98.
+- Native modules (gesture-handler, reanimated, worklets, expo-haptics, @expo/ui, expo-splash-screen) mean
+  1.1.0 ships as an APK; `runtimeVersion` follows the app version, so updates never reach an older APK.
+- App icon, adaptive icons, splash (`expo-splash-screen` in `app.json`) and favicon are the "two-arc f";
+  masters and generator in `.design/branding/forma/identity/logo/`.
 
 ## Personal data in the web preview
 `assets/data/seed.json` (built by `scripts/build_data.py`) is only used in the local **web** preview:
