@@ -31,9 +31,9 @@ test('Face Pull: the coach lowers 22.5 → 20 kg and the next session opens with
   const e = ex({ name: 'Face Pull' });
   const r = run(e, item({ rep_min: 12, rep_max: 15 }), hist(22.5, [12, 11, 10]), { action: 'set', weight_kg: 20, why: 'Os cotovelos caíram nas últimas reps' });
   assert.equal(r.rule.sets[0].weight_kg, 22.5); // the rule alone would have kept it
-  assert.deepEqual(r.lines, ['- **Já ajustei:** Face Pull 22.5 kg → 20 kg na próxima. Os cotovelos caíram nas últimas reps.']);
+  assert.deepEqual(r.lines, ['- **Já ajustei:** Face Pull 22,5 kg → 20 kg na próxima. Os cotovelos caíram nas últimas reps.']);
   assert.deepEqual(r.next.sets.map((s) => [s.weight_kg, s.reps]), [[20, 15], [20, 15], [20, 15]]);
-  assert.match(r.next.reason, /^Ajustado pelo coach: 22.5 kg → 20 kg\./);
+  assert.match(r.next.reason, /^Ajustado pelo coach: 22,5 kg → 20 kg\./);
 });
 
 test('Lateral Raise: asked for 10 kg, one step is 9 kg → 9 kg is what the rule does, and the rest is logged', () => {
@@ -65,7 +65,7 @@ test('Low Cable Fly: a change of sets is logged, not applied; the weight follows
 test('auto: a rise by the rule is announced as automatic, a same-weight day says nothing', () => {
   const e = ex({ name: 'Bench Press (Barbell)' });
   assert.deepEqual(run(e, item({ rep_min: 5, rep_max: 7 }), hist(65, [7, 7, 7]), { action: 'auto', weight_kg: null, why: '' }).lines,
-    ['- **Sobe sozinho:** Bench Press (Barbell) 65 kg → 67.5 kg na próxima.']);
+    ['- **Sobe sozinho:** Bench Press (Barbell) 65 kg → 67,5 kg na próxima.']);
   assert.deepEqual(run(e, item({ rep_min: 5, rep_max: 7 }), hist(65, [7, 6, 6]), { action: 'auto', weight_kg: null, why: '' }).lines, []);
 });
 

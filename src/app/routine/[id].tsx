@@ -111,7 +111,7 @@ export default function RoutineEditor() {
                 const sup = it.superset != null;
                 const supStart = sup && prev?.superset !== it.superset;
                 const letter = sup ? String.fromCharCode(65 + it.superset!) : '';
-                const spoken = `${ex.name}, ${it.sets} séries${it.duration_s != null ? ` de ${it.duration_s} segundos` : ` de ${it.rep_min ?? ''} a ${it.rep_max ?? ''}`}${it.weight_kg && it.duration_s == null ? `, ${toDisplay(it.weight_kg, unit)} ${unit === 'lb' ? 'libras' : 'quilos'}` : ''}, descanso ${it.rest_s} segundos, ${expanded ? 'expandido' : 'recolhido'}`;
+                const spoken = `${ex.name}, ${it.sets} séries${it.duration_s != null ? ` de ${it.duration_s} segundos` : ` de ${it.rep_min ?? ''} a ${it.rep_max ?? ''}`}${it.weight_kg && it.duration_s == null ? `, ${n2(toDisplay(it.weight_kg, unit) ?? 0)} ${unit === 'lb' ? 'libras' : 'quilos'}` : ''}, descanso ${it.rest_s} segundos, ${expanded ? 'expandido' : 'recolhido'}`;
                 return (
                   <View key={it.id}>
                     <Seam />

@@ -16,7 +16,7 @@ export function fromDisplay(value: number, unit: Unit): number {
 export function fmtWeight(kg: number | null | undefined, unit: Unit): string {
   const v = toDisplay(kg, unit);
   if (v == null || v === 0) return 'PC';
-  return `${v} ${unit}`;
+  return `${String(v).replace('.', ',')} ${unit}`; // pt-BR decimal comma (72,5 kg)
 }
 
 /** Round a kg weight to the nearest multiple of the exercise's step, in the machine's unit. */
