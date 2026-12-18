@@ -59,5 +59,3 @@ scripts/my_data.py
 .claude/*
 !.claude/launch.json
 
-# Design process notes (brand briefs mention the owner). Ship assets go in assets/.
-.design/

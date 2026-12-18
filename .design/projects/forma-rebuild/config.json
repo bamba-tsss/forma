@@ -1,0 +1,26 @@
+{
+  "version": "0.10.0",
+  "project_type": "design",
+  "project": {
+    "name": "Forma Rebuild",
+    "created": "2026-12-18"
+  },
+  "preferences": {
+    "platform": "android",
+    "tech_stack": "Expo SDK 58 / React Native 0.88, expo-router, own kit in src/ui",
+    "accessibility_level": "WCAG 2.2 AA",
+    "implementation_target": "code",
+    "codebase_type": "existing",
+    "design_scope": "full",
+    "style_preset": "",
+    "repo_type": "single",
+    "app_path": "",
+    "icon_library": "material-symbols-rounded"
+  },
+  "git": {
+    "branch": "",
+    "pr": "",
+    "issue": ""
+  },
+  "gsp_version": "0.10.0"
+}

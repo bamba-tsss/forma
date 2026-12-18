@@ -1,0 +1,7 @@
+{
+  "version": "0.5.0",
+  "project_type": "brand",
+  "brand_mode": "quick",
+  "style_preset": "minimal-dark",
+  "system_config": { "system_strategy": "generate" }
+}

@@ -1,0 +1,335 @@
+name: forma
+description: White objects on white. Moulded near-white modules, keys and knobs lit from the top-left; colour only as small knobs, keys and LEDs; Hanken Grotesk for the voice, IBM Plex Sans Condensed caps for the instrument.
+tags: [teenage-engineering, white-on-white, hardware, instrument, light, tactile, calm, precise]
+source: brand
+# Generated 2026-12-18 by the GSP brand engineer, phase 4 (guidelines), pass 1 core.
+# system_strategy: generate (fresh kit; the "_style-minimal-dark" preset is replaced, not evolved).
+# style_base: [] (built from identity/*, no preset scaffold).
+# Target: Expo SDK 58 / React Native 0.88 (new architecture), Android first, Pixel ~412 x 915 dp.
+# All sizes are dp (RN units). "px" in shadow strings = dp in RN boxShadow.
+
+tokens:
+  color:
+    # ---- Core: shadcn/ui names, mapped to Forma roles (identity/color-system.md §1-4, §11) ----
+    background: "#F2F2F0"            # ground: the table every object sits on
+    foreground: "#141416"            # ink: titles, numbers, body, icons, legends on every colour
+    card: "#F7F7F5"                  # object: raised modules, keys, knobs (same material as ground, faces the light)
+    card-foreground: "#141416"
+    popover: "#F7F7F5"               # sheets/menus are raised objects too (shadow-xl)
+    popover-foreground: "#141416"
+    primary: "#FF5A1F"               # signal orange: the ONE "press this next" knob/key per screen
+    primary-foreground: "#141416"    # ink, never white (white on orange 3.12:1 FAIL; ink 5.90:1)
+    secondary: "#F7F7F5"             # the plain white key (most buttons)
+    secondary-foreground: "#141416"
+    accent: "#E9E9E6"                # NOT a brand colour. shadcn uses accent for hover/selected surfaces; in Forma that is the well.
+                                     # The memorable colour is primary (orange); putting it here would break "one orange per screen".
+    accent-foreground: "#141416"
+    muted: "#E9E9E6"                 # well: sunken inputs, stepper tracks, meter tracks, photo windows
+    muted-foreground: "#55555A"      # ink 2: secondary text, "why" lines, labels (6.09:1 on the well)
+    destructive: "#141416"           # Forma rule: destructive = ink + tap-twice ConfirmButton. Red belongs to the body only (§6).
+    border: "#DCDCD8"                # seam: joins between parts of one module. Lines only, never text, never a crutch for depth
+    input: "#E9E9E6"                 # inputs are wells (recess + inner shadow), not outlined boxes
+    ring: "#141416"                  # focus ring in ink, 2 dp. Not orange: a focus ring must not count as a second orange object
+
+    # Sidebar: Forma has no sidebar; these drive the bottom tab bar (and the guidelines doc nav)
+    sidebar: "#F7F7F5"
+    sidebar-foreground: "#55555A"
+    sidebar-primary: "#141416"       # selected tab: ink, filled icon, Hanken Medium label
+    sidebar-primary-foreground: "#F7F7F5"
+    sidebar-accent: "#E9E9E6"
+    sidebar-accent-foreground: "#141416"
+    sidebar-border: "#DCDCD8"
+    sidebar-ring: "#141416"
+
+    # Chart: instruments, not charts-for-show. Orange is never a data colour (it means "press").
+    chart-1: "#141416"   # ink: the main series (bodyweight, load over time)
+    chart-2: "#FFC21A"   # food yellow: kcal / protein fills (number always printed beside it)
+    chart-3: "#2E7CF6"   # back blue: back-check trend
+    chart-4: "#1A9558"   # set green mark: goal hit / sets done
+    chart-5: "#68686D"   # ink 3: targets, reference lines
+
+    # Extras (custom properties)
+    success: "#1A9558"   # set green mark: the done key face since 18 Dec (ink icon 4.80:1, face 3.57:1 on object)
+    warning: "#D7261E"   # no caution colour in Forma: caution = the alert LED drawn as a RING (see patterns.led)
+    info: "#2E7CF6"      # back blue replaces "info": the back-check knob and LED only, never links or info text
+
+    # Forma material + function tokens (identity/color-system.md, palettes.json "material")
+    ground: "#F2F2F0"
+    object: "#F7F7F5"
+    highlight: "#FFFFFF"         # the only pure white: 1 dp top bevel, specular
+    well: "#E9E9E6"
+    seam: "#DCDCD8"
+    ink: "#141416"
+    ink-2: "#55555A"
+    ink-3: "#68686D"             # AA-fixed (was #6E6E73: 4.17:1 on the well). Smallest permitted text grey
+    signal: "#FF5A1F"            # = primary. The fork token: recolour this and the start key + logo knob change together
+    signal-ink: "#B4400F"        # orange as text or thin line (links, "you are here" tick). 5.09:1 on ground
+    set-green: "#1FA463"         # green knob dome only (18 Dec: no longer the done face, 2.99:1 on object)
+    set-green-mark: "#1A9558"    # done key face (18 Dec, 3.57:1 on object) + lone goal-hit dot / OK LED (3.42:1 on ground)
+    edge: "#75757A"              # 1 dp boundary of input wells (Field, NumberField, search, Switch track). 3.76:1 on well, 4.27:1 on object. An input boundary, not a border between objects
+    food: "#FFC21A"              # food knob, meter fills. Never a warning
+    back: "#2E7CF6"              # back-check dial knob, LED, stiffness selector. Never darkened (ink on it 4.67:1, tightest pair)
+    alert: "#D7261E"             # red LED only: filled = red flag, ring = caution. NO text on red (3.67:1)
+    alert-text: "#A81F18"        # alert-700, only if red text is ever unavoidable
+    coach-warm: "#FFD9C7"        # coach sphere inner light, lit side
+    coach-cool: "#E4E3F2"        # coach sphere inner light, shaded side
+    shadow-tint: "#141416"       # every shadow is faded ink; never grey-blue, never brown
+
+  typography:
+    # identity/typography.md. Two families, NO monospace anywhere (the owner, 18 Dec: mono "looks AI").
+    font-family-primary: "'Hanken Grotesk', system-ui, sans-serif"
+    # The schema's "mono" slot carries the instrument face. It is NOT monospace: IBM Plex Sans Condensed,
+    # always uppercase. Its digits are already tabular (0.540 em), so columns and timers do not jitter.
+    font-family-mono: "'IBM Plex Sans Condensed', 'Hanken Grotesk', sans-serif"
+    font-weight-heading: 300      # Hanken Light for titles >= 20 dp only
+    font-weight-body: 400
+    font-size-base: "16px"
+    line-height-base: 1.5         # 16 / 24
+    # RN: one family name per weight, never fontWeight (Android fakes bold from the regular file)
+    rn-families:
+      light: "HankenGrotesk_300Light"
+      text: "HankenGrotesk_400Regular"
+      medium: "HankenGrotesk_500Medium"
+      num: "IBMPlexSansCondensed_400Regular"
+      label: "IBMPlexSansCondensed_500Medium"
+      # num-strong: "IBMPlexSansCondensed_600SemiBold"  # only if hero numbers test thin on the Pixel in gym light
+    # Ratio 1.333, base 16, snapped; line heights on a 4 dp grid. [size, lineHeight, letterSpacing(dp), family, case]
+    scale:
+      timer:   [120, 112, -2.0, num, upper]      # reserved, not used on any screen (rest time is data 28)
+      hero:    [90, 84, -1.5, num, upper]        # weight x reps on the workout screen
+      stat:    [50, 48, -0.5, num, upper]        # kcal left, protein, bodyweight
+      data:    [28, 32, 0, label, upper]         # set rows (active row too), steppers, rest time; any NUMBER read mid-set is >= this (21 dp name lines: see constraints)
+      title:   [38, 44, -0.6, light, sentence]   # screen title, exercise name on the workout screen
+      heading: [21, 28, -0.2, text, sentence]    # card title, exercise name in lists
+      body:    [16, 24, 0, text, sentence]       # coach text, body, list rows
+      button:  [16, 20, 0.1, medium, sentence]   # key legends
+      small:   [14, 20, 0.1, text, sentence]     # "why" line, meta, captions (ink 2)
+      label:   [12, 16, 1.0, label, upper]       # kickers, units, set markers, badges (12 everywhere, chips included)
+      nav:     [12, 16, 0.2, text, lower]        # tab bar; medium when selected
+    max-font-scale:    # 18 Dec (WCAG 1.4.4): text reaches 200 %; rows use minHeight and grow
+      body: 2.0        # body, heading, small, button
+      label: 2.0       # label, nav
+      data: 1.5        # 28 dp set values, readouts
+      stat: 1.3        # 50 dp
+      numbers: 2.0     # hero 90, timer 120: grow with the phone's text size, NO cap (the owner, 18 Dec). Hero wraps (unit to its own line) and fits the number to the content width when it would overflow; pushes content down; active set row always prints the weight
+      rest-time: 2.0   # RestBar time (in the scrolling module); the strip's mirror caps with the strip at 1.5
+      workout-title: 1.3   # workout screen only, numberOfLines 2
+      workout-strip: 1.5   # strip text; compact layout above 1.3 (rest-bar.md)
+
+  shape:
+    border-radius-sm: "10px"    # well (inputs, tracks), chips
+    border-radius-md: "14px"    # key (rectangular button), photo well
+    border-radius-lg: "20px"    # module (card)
+    border-radius-full: "9999px" # knobs, LEDs, the coach sphere
+    border-width: "1px"         # highlight top edge and seam lines only; objects have no outline
+
+  elevation:
+    # One light, top and slightly left: shadows fall down and a little right. Shadow colour = faded ink.
+    # RN boxShadow strings (new architecture; inset renders on Android 10+).
+    shadow-sm: "inset 0 1px 0 rgba(255,255,255,0.6), 0px 1px 1px rgba(20,20,22,0.10)"                                       # keyDown: a pressed key, shadow nearly gone
+    shadow-md: "inset 0 1px 0 #FFFFFF, 1px 2px 3px rgba(20,20,22,0.10), 2px 8px 14px -6px rgba(20,20,22,0.14)"                # key / knob at rest
+    shadow-lg: "inset 0 1px 0 #FFFFFF, 1px 2px 4px rgba(20,20,22,0.06), 4px 14px 24px -8px rgba(20,20,22,0.12)"               # module (card) at rest
+    shadow-xl: "inset 0 1px 0 #FFFFFF, 2px 4px 8px rgba(20,20,22,0.06), 8px 28px 48px -12px rgba(20,20,22,0.18)"              # sheet / dialog lifted above modules
+    shadow-well: "inset 0 2px 3px rgba(20,20,22,0.08), inset 0 -1px 0 rgba(255,255,255,0.7)"                                  # sunken: inputs, tracks, photo windows
+    shadow-led: "inset 0 1px 1px rgba(255,255,255,0.5)"                                                                        # LED dot; never an outer glow
+
+  spacing:
+    base: 4
+    scale: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
+    screen-margin: 24          # side margins at 412 dp (364 dp content)
+    module-padding: 20
+    module-gap: 16             # between modules
+    touch-min: 48              # every tappable thing
+    touch-workout: 56          # every tappable thing on the workout screen
+
+  motion:
+    duration-fast: "150ms"     # key release, text swap, cross-fade of a remote photo
+    duration-normal: "250ms"   # done key face fills green, tab/page slide
+    duration-press: "90ms"     # key press-in (sink)
+    duration-slow: "400ms"     # meter fill, content reveal
+    duration-coach-turn: "4000ms" # coach sphere inner light, one full turn, linear, while busy
+    easing: "cubic-bezier(0.22, 1, 0.36, 1)"   # smoothOut (existing transitions.dev token). No bounce anywhere
+
+dark_mode:
+  # NOT SHIPPED (identity/color-system.md §7, §12: "Light, like both refs"). Direction only, for a fork:
+  # graphite objects on graphite, same physics, same function colours. Every pair must be re-checked before use.
+  color:
+    background: "#1E1E22"
+    foreground: "#F6F6FC"
+    card: "#303034"
+    card-foreground: "#F6F6FC"
+    muted: "#18181B"
+    muted-foreground: "#C2C2C7"
+    border: "#444449"
+    input: "#18181B"
+    sidebar: "#303034"
+    sidebar-border: "#444449"
+    signal-ink: "#FF7F57"
+    alert: "#F74A3C"
+
+intensity:
+  variance: 5   # Creator 70%: a strict grid with real hardware details (the plate's hub IS the start key, a domed weight dial with tick marks, numbered kickers, FIG. captions, the plate bleeding off Today's edge). Sage 30% keeps the grid. (Refined 18 Dec: was 4.)
+  motion: 3     # physical only: keys sink, the done key fills, the coach light turns. Nothing decorative moves.
+  density: 3    # OP-1 rule: one hero object per screen, the few parameters that matter huge, everything else folded into compact LED rows. Budget: one hero + at most 3 surfaces per screen (refined 18 Dec).
+
+patterns:
+  card:
+    # "Module": a raised white part. Parts inside one module are split by seams, never by nested cards.
+    border: "none; 1 dp highlight #FFFFFF on the top edge only (inside shadow-lg). Internal splits: 1 dp seam #DCDCD8"
+    shadow: "{elevation.shadow-lg}"
+    radius: "{shape.border-radius-lg} (20)"
+    background: "{color.object} #F7F7F5 on {color.ground}"
+    padding: "20; rows inside 12-16 apart"
+    colour-dose: "at most ONE coloured part per module (a knob, an LED, a meter fill). Comida hero: protein meter fill yellow, kcal fill solid ink 3, verdict LED ink. Exception: Corpo's back module may show blue + red together (both are body)"
+  button-primary:
+    # The signal key/knob. One per screen: start workout, the next set's done key, approve a block.
+    background: "{color.primary} #FF5A1F with a radial dome: radial-gradient(circle at 35% 30%, #FF8A5C 0%, #FF5A1F 50%, #E64A12 100%)"
+    border: "none"
+    shadow: "{elevation.shadow-md}; pressed {elevation.shadow-sm} + translateY 1"
+    text: "ink #141416, Hanken Medium 16 sentence case (e.g. 'Começar · Lower A - Hinge'); icon ink"
+    radius: "knob = full circle (56-64); key form = {shape.border-radius-md} (14), min height 56"
+  button-secondary:
+    # The white key: most buttons in the app.
+    background: "{color.object} #F7F7F5, flat (keys) or radial white dome (white knobs: #FFFFFF 0% / #F7F7F5 45% / #ECECE9 100% at 35% 30%)"
+    border: "none (highlight edge only)"
+    shadow: "{elevation.shadow-md}; pressed {elevation.shadow-sm} + translateY 1"
+    text: "ink, Hanken Medium 16 sentence case; short codes (S1, W1, +2,5) in Plex Cond Medium caps"
+    radius: "{shape.border-radius-md} (14); 48 dp min, 56 on the workout screen and its sheets"
+  input:
+    # "Well": a recess. Input wells add a 1 dp edge so the field is findable (WCAG 1.4.11); still never a thick outlined box.
+    border: "1 dp {color.edge} #75757A on Field / NumberField / search only (tracks, meters, chips, photo wells: none)"
+    radius: "{shape.border-radius-sm} (10)"
+    background: "{color.well} #E9E9E6 + {elevation.shadow-well}"
+    focus: "2 dp ink ring outside the well (#141416), caret ink; no orange, no glow"
+    text: "Hanken Regular 16 ink; placeholder ink 3 #68686D; label above in Plex Cond Medium 12 caps ink 2"
+  badge:
+    # "LED + label": state is a light beside printed text, never a coloured pill.
+    shape: "8 dp LED dot (filled = on, 2 dp ring = caution) + label; or a 24 dp well chip radius 10 for codes (CICLO 2/4)"
+    text: "Plex Cond Medium 12 caps, tracking +1.0, ink 2 (ink inside chips)"
+  nav:
+    style: "bottom tab bar on object white, 1 dp seam on top, no shadow; insets.bottom padding (edge-to-edge)"
+    links: "five tabs, lowercase Hanken nav labels: hoje (today), treino (fitness_center), comida (restaurant), coach (CoachSphere 24), corpo (straighten); no mais tab, settings open from the profile key (person) in each tab screen's header; icon Material Symbols Rounded 300, 24 dp, ink 2; selected = ink, Filled icon, Hanken Medium. No orange, no pill indicator"
+  layout:
+    archetype: "instrument panel: single column of modules on the ground, one hero object per screen"
+    max-width: "screen width - 2 x 24 (364 dp at 412)"
+    section-spacing: "kicker -> title 8; title -> first module 24; module gap 16; screen bottom pad = insets.bottom + 24"
+    grid-gap: "16 between modules, 8 between keys, 12 between rows"
+    surfaces: "clean ground #F2F2F0. No texture, no grain, no background gradient, no orb"
+    decoration: "numbered Plex caps kickers (01 HOJE), seams, tick marks (dials, rest track), FIG. captions under hero objects and dials, pre-rendered white 3D objects with baked shadows"
+    surface-budget: "one hero + at most 3 surfaces per screen. Today = plate (hero, its hub is the start key) + routine module + one status module (coach row, food row). Workout = header keys + title/hero number + ONE set module holding sets, dials and rest track + ONE notes row (opens a sheet). The workout's pinned bottom strip (rest countdown / superset hop + A SEGUIR) is frame like the tab bar, not a surface; the full sequence and the notes live in sheets"
+    status-row: "secondary info (coach, food, back) is one 56 dp row: LED or 32 dp sphere + one line in Hanken 14 + readout in Plex caps + chevron. Rows share one module, split by seams. No stacked meters on Today: meters live on the Food screen"
+  # ---- Forma-specific vocabulary (binding; identity/brand-applications.md "Shared UI vocabulary") ----
+  hero-key:
+    # Today: the plate's orange hub is a real dome key, not a hidden hit area.
+    form: "signal dome knob 80 dp centred on the plate render's hub, shadow-md, pressed = key-sink"
+    legend: "'COMEÇAR' printed on the knob face, Plex Cond Medium 12 caps, ink; play_arrow 20 dp above it"
+    caption: "routine name (Hanken 21) + 'FIG. 1 · LOWER A' style caption beside the plate; no separate text link"
+  dial:
+    # Workout: the primary weight control. Replaces the -/+ stepper keys.
+    form: "white dome knob 88 dp inside a 120 dp tick ring; one ink indicator notch; shadow-md"
+    ticks: "ring of ink-3 ticks over 270 deg (gap at the bottom), one tick per step_kg, every 4th tick longer; current value tick in signal ink"
+    input: "drag around the knob (or vertically) to turn; each step = one haptic tick and the hero number updates; TAP the knob to type the value in a well (sweaty-thumb fallback); long-press = reset to the prescription"
+    readout: "no readout under the dial: the 90 dp hero number is the big readout for the active set; the active set row is highlighted as a well and ALWAYS prints its value too ('90 KG × 10', data ink; code tagged 'S2 · NO DIAL'), so the weight to load never leaves the screen"
+    caption: "'FIG. 2 · PESO · GIRE OU TOQUE' under the weight dial, label caps ink 3; reps dial caption 'FIG. 3 · REPS'. No third column"
+    fallback: "the type-in well (tap) with -/+ keys 56 dp (workout screen rule) is the labelled accessibility / type-in fallback only, never the default control"
+    touch: "whole 120 dp ring is the touch area (>= 56 dp rule)"
+    reps: "reps use a second, smaller dial (96 dp ring, 1 tick per rep)"
+    option: "rest timer as a dial (ticks = 15 s) is the alternative; chosen layout keeps rest as a tick track inside the set module"
+  rest-track:
+    form: "inside the set module: label 'DESCANSO' + Plex '1:30' + a well track with tick marks every 15 s; remaining time fills in solid ink-3, no orange, no flashing; -15 S / PULAR / +15 S as 56 dp code keys"
+  workout-strip:
+    # The owner 18 Dec, option B "thin strip". Dials and done key stay in the scrolling set module.
+    form: "at the bottom of the workout screen above the gesture inset, as a flex sibling BELOW the ScrollView (not absolute): the scroll viewport ends at the strip's top, nothing and no focus is ever under it; object white, 1 dp seam on top, no shadow, no colour; max height 25 % of the window"
+    rows: "FEITO row ('FEITO · S3 · Romanian Deadlift · 72,5 × 8 · corrigir', from the end of an exercise until the first tick of the next one) + now line (only while something runs: rest countdown, hold, or in a superset 'SEM DESCANSO · emende em {next}') + 'A SEGUIR · {next exercise or group}' 56 dp row; tap A SEGUIR (or the header 'N DE M' key) = the sequence bottom sheet"
+    large-text: "strip text caps at 1.5. Above 1.3: compact layout (now line folds into the A SEGUIR kicker '1:24 · A SEGUIR', name on its own full-width line up to 2 lines, readout under it; FEITO row one line). If still over 25 % of the window, FEITO moves to the top of the Sequência sheet"
+    sheets: "workout sheets stop at the strip's top edge (strip stays visible and live) and repeat the running rest in their kicker; one sheet at a time"
+    source: "both rows and the lock-screen rest notification come from one pure function (src/logic/sequence.ts nextActive / upNext)"
+  knob:
+    shape: "circle 48 / 56 / 64 dp, radial dome lighter top-left (+18% L / base / -8% L)"
+    colours: "orange = press next (one per screen); yellow = add meal; blue = back dial; white = everything else"
+    legend: "icon or text in ink, never white"
+    shadow: "{elevation.shadow-md}"
+  led:
+    shape: "8 dp circle, {elevation.shadow-led}"
+    states: "off = seam ring; on = filled function colour; caution = 2 dp alert ring, transparent fill; red flag = alert filled"
+    rule: "message always printed in ink beside the LED; no glow, no blink"
+  meter:
+    track: "well, height 10, radius 5, shadow-well"
+    fill: "function colour (food yellow for kcal/protein), radius 5, no gradient"
+    readout: "number always in ink beside it ('142 / 170 G'), Plex Cond caps; 'now' tick in signal ink 2 dp"
+  done-key:
+    rest: "white key with ink 'check_circle' OUTLINE icon (300Light)"
+    done: "face fills set-green-mark #1A9558 (250 ms), icon becomes 'check_circle' FILLED ink, row goal LED lights set-green-mark. State never by colour alone"
+  key-group:
+    selected: "sunk face (well) + 2 x 20 dp ink bar centred 6 dp above the key bottom; legend ink (unselected ink 2). Not the 8 dp LED (that means 'next in rotation')"
+  quiet-key:
+    text: "ink legend, underline always on; signal-ink is reserved for the dial's current tick and the meter 'now' tick"
+  confirm-key:
+    window: "armed 8 s (15 s with a screen reader on), announces the confirm text, disarms on blur or a tap elsewhere"
+  coach:
+    form: "white sphere 32 / 48 / 96 dp, overflow hidden, {elevation.shadow-lg}"
+    light: "inner radial tint peach #FFD9C7 (lit side) + lilac-grey #E4E3F2 (shade) at opacity 0.7; fixed white specular top-left"
+    busy: "inner light rotates 360 deg / 4 s linear; eases in 500 ms, out 350 ms; no scale pulse, no outer glow"
+    messages: "coach on object modules; the user's own messages in wells (two voices differ by depth, not colour)"
+
+constraints:
+  never:
+    - "monospace type anywhere (JetBrains Mono, Geist Mono, SF Mono...) — the owner: mono looks AI; numbers and labels are IBM Plex Sans Condensed caps"
+    - "IBM Plex Sans Condensed in lowercase or sentence case — it is always uppercase"
+    - "fontWeight in RN styles — pick the family file per weight (Android fakes bold)"
+    - "Hanken Light under 20 dp; any text under 12 dp (11 only inside a chip); Plex 400 under 14 dp"
+    - "more than one signal-orange object on a screen; orange as decoration, warning or chart colour"
+    - "white text or icons on orange, green, yellow or blue — legends are ink"
+    - "any text on red; red for anything that is not the body (errors, delete, offline)"
+    - "colour as a surface: coloured backgrounds, tinted cards, low-opacity colour fills, coloured banners"
+    - "dark screens or a dark theme at launch"
+    - "glow, glass, blur, neon, outer halos (including on LEDs and the coach sphere)"
+    - "background gradients or linear washes — radial gradients only as light on an object (knob domes, coach sphere)"
+    - "borders or outlines to separate objects — depth comes from highlight + shadow; seams only inside one module (exception: the 1 dp edge on input wells, an input boundary for WCAG 1.4.11)"
+    - "endless looping animation (exercise photo plays at most 2 cycles, on tap)"
+    - "light from any direction but top-left; a second shadow on a pre-rendered object"
+    - "nested cards; cards inside cards"
+    - "bounce or overshoot easing; scale pulses; flashing timers"
+    - "athlete photos, bodies on display, flames, trophies, streaks, badges, confetti, mascots, emoji, medical crosses"
+    - "system pop-ups (Alert, window.confirm) — destructive actions use the tap-twice ConfirmButton"
+  always:
+    - "about 90% white family / 8% ink / at most 2-5% colour on any screen"
+    - "every raised object carries the 1 dp top highlight AND its soft shadow (ground/object differ by only 1.045:1)"
+    - "pressed = the object sinks: shadow-md -> shadow-sm, translateY 1, plus a short haptic tick once expo-haptics is in an APK (no Vibration ticks in the JS update)"
+    - "numbers in Plex Cond caps with a no-break space before the unit (72,5 KG); pt-BR decimals via Intl.NumberFormat('pt-BR')"
+    - "the number first, the reason under it in one 'why' line (Hanken 14, ink 2, subdirectory_arrow_right symbol)"
+    - "touch targets >= 48 dp, >= 56 dp on the workout screen and its sheets (back key, N DE M key, Pular, NumberField -/+, quiet links included)"
+    - "read mid-set: every NUMBER >= 28 dp (hero 90 / stat 50 on short screens, every set row value incl. the active row, RestBar time, strip countdown). Exception at 21 dp (type.heading), name lines only: the strip's exercise names, the superset hop line, the bi-set active-exercise line. Check on the Pixel; raise to 28 if they fail from the bench (same rule as STYLE.md 'Read mid-set')"
+    - "includeFontPadding: false on every Text"
+    - "textTransform: 'uppercase' from the token (write strings in natural case so screen readers don't spell them)"
+    - "the lift is visible on the first screen anyone sees (exercise name, 72,5 KG x 8, set rows)"
+    - "one hero + at most 3 surfaces per screen; secondary info folds into compact LED rows"
+    - "every dial has a tap-to-type fallback and a >= 56 dp touch area"
+    - "lowercase wordmark 'forma' and lowercase nav"
+    - "contrast AA: ink 3 #68686D is the lightest text grey; lone green marks use #1A9558"
+
+effects:
+  interaction-vocabulary: [key-sink, knob-dome, dial-turn, face-fill, led-on, light-turn, text-swap, cross-fade, meter-fill, sheet-rise, scroll-to]
+  # sheet-rise: sheet translateY 100% -> 0 over 250 ms smoothOut + scrim fade 150 ms (scrim only with reduce motion)
+  # scroll-to: ScrollView scrollTo 250 ms (instant with reduce motion), only for workout scroll-follow and the strip's rest line
+  hover:
+    card: "none (touch-first). Web preview: no change"
+    button: "none (touch-first). Web preview: no change"
+    link: "ink underline stays; no colour shift"
+  active:
+    button: "key-sink — shadow-md -> shadow-sm, translateY 0 -> 1, 90 ms in / 150 ms out, smoothOut; haptic tick only with expo-haptics in an APK (guarded); visual only until then, no Vibration.vibrate(8)"
+    knob: "key-sink, same as button; the knob keeps its colour (never darkens: blue's ink legend is the tightest pair)"
+    dial: "dial-turn — the knob's notch follows the thumb, snaps to each step with a haptic tick (no inertia, no overshoot); tap opens the type-in well"
+    done-key: "face-fill — white -> set-green-mark #1A9558 over 250 ms, icon outline -> filled, then the row LED turns on (led-on, 150 ms fade)"
+  focus:
+    general: "2 dp ink ring, 2 dp offset, radius = element radius + 2; keyboard/accessibility focus only"
+  transition: "90-400 ms, cubic-bezier(0.22, 1, 0.36, 1) (smoothOut). No spring overshoot; springs critically damped"
+  ambient:
+    - "light-turn — the coach sphere's inner light rotates once per 4 s only while the coach is busy; still otherwise"
+
+compatibility: []
+clashes: []
+
+# Accepted contrast exceptions (the owner, 18 Dec 2026): signal knob on ground 2.78:1 / object 2.91:1
+# (identified by ink legend + shadow) and food LED on ground 1.44:1 (always beside printed label + number).
+# Kept on purpose; see STYLE.md "Accepted contrast exceptions".

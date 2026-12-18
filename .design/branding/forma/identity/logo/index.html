@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>forma · symbol C · final files</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400&family=IBM+Plex+Sans+Condensed:wght@500&display=swap');
+:root { --ground:#F2F2F0; --object:#F7F7F5; --seam:#DCDCD8; --ink:#141416; --ink-2:#55555A;
+  --shadow-raised: inset 0 1px 0 #FFFFFF, 1px 2px 4px rgba(20,20,22,0.06), 4px 14px 24px -8px rgba(20,20,22,0.12); }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); font-family:'Hanken Grotesk',system-ui,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:56px 32px 96px; }
+.caps, .label, th { font-family:'IBM Plex Sans Condensed',sans-serif; font-weight:500; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-2); }
+.label { margin-top:10px; }
+h1 { font-weight:300; font-size:56px; letter-spacing:-.02em; margin:12px 0; }
+h2 { font-weight:400; font-size:28px; margin:0 0 8px; }
+p, li { font-size:16px; line-height:24px; color:var(--ink-2); }
+p { margin:0 0 12px; max-width:64ch; }
+.lede { font-size:19px; line-height:28px; margin-bottom:40px; }
+code { font-size:14px; }
+.module { background:var(--object); border-radius:20px; box-shadow:var(--shadow-raised); padding:32px; margin-bottom:24px; }
+.grid { display:grid; gap:20px; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+.tile { border-radius:14px; display:grid; place-items:center; padding:20px; aspect-ratio:1; }
+.tile img { width:100%; height:100%; object-fit:contain; }
+.row { display:flex; gap:26px; align-items:end; flex-wrap:wrap; }
+/* launcher previews: the 72 dp centre of the 108 dp layers */
+.launch { position:relative; overflow:hidden; flex:none; box-shadow:0 1px 2px rgba(0,0,0,.2), 0 4px 10px rgba(0,0,0,.14); }
+.launch img { position:absolute; width:150%; height:150%; left:-25%; top:-25%; }
+.themed { background:#D7E3FC; }
+.themed img { filter: brightness(0) saturate(100%) invert(18%) sepia(40%) saturate(1200%) hue-rotate(195deg); }
+.wall { border-radius:20px; padding:28px; display:flex; gap:28px; align-items:end; flex-wrap:wrap; }
+.wall .label { text-align:center; }
+.lock { display:flex; align-items:center; gap:0.26em; font-weight:300; letter-spacing:-.01em; line-height:1; }
+.lock img { height:1.25em; margin-right:-0.2em; }
+table { border-collapse:collapse; font-size:15px; }
+td, th { padding:6px 22px 6px 0; border-bottom:1px solid var(--seam); text-align:left; vertical-align:top; }
+.n { text-align:right; font-variant-numeric:tabular-nums; }
+</style></head><body><div class="wrap">
+  <div class="caps">01 · Logo · symbol C · 18 Dec</div>
+  <h1>The f, final files.</h1>
+  <p class="lede">Your two-arc f with a stroke of a third of r. Every file in this folder is drawn by <code>build_symbol.py</code> from the same five rules, so nothing here was placed by eye.</p>
+
+  <div class="module">
+    <h2>Rules</h2>
+    <table>
+      <tr><th>Part</th><th>Rule</th><th class="n">× r</th></tr>
+      <tr><td>Arc</td><td>quarter circle, radius r to the middle of the stroke, square ends</td><td class="n">1</td></tr>
+      <tr><td>Stroke</td><td>a third of r</td><td class="n">0.333</td></tr>
+      <tr><td>Hook</td><td>centred on the knob</td><td class="n"></td></tr>
+      <tr><td>Stem</td><td>the hook moved down by r; its end centred on the knob, drawn over it</td><td class="n"></td></tr>
+      <tr><td>Disc</td><td>centred on the knob, edge through the stem's outer bottom corner</td><td class="n">1.537</td></tr>
+      <tr><td>Gap</td><td>hook → disc edge = knob → hook</td><td class="n">0.370</td></tr>
+      <tr><td>Knob</td><td>what the equal gaps leave; knob : gap = 5 : 4</td><td class="n">0.463</td></tr>
+      <tr><td>One-colour cut</td><td>where the stem crosses the knob, a gap of a third of the stroke</td><td class="n">0.111</td></tr>
+    </table>
+  </div>
+
+  <div class="module">
+    <h2>Versions</h2>
+    <p>The orange knob is the only colour. On dark grounds the arcs turn object white and the knob stays orange. When only one colour is allowed (Android themed icon, notifications, print), the knob is cut free of the stem.</p>
+    <div class="grid">
+      <div><div class="tile" style="background:var(--ground)"><img src="forma-symbol.svg" alt=""></div><div class="label">Symbol · forma-symbol.svg</div></div>
+      <div><div class="tile" style="background:var(--ground)"><img src="forma-badge.svg" alt=""></div><div class="label">Badge (with disc) · forma-badge.svg</div></div>
+      <div><div class="tile" style="background:var(--ink)"><img src="forma-symbol-reversed.svg" alt=""></div><div class="label">Reversed · forma-symbol-reversed.svg</div></div>
+      <div><div class="tile" style="background:#2A2A2E"><img src="forma-badge-dark.svg" alt=""></div><div class="label">Badge dark · forma-badge-dark.svg</div></div>
+      <div><div class="tile" style="background:var(--ground)"><img src="forma-symbol-mono-ink.svg" alt=""></div><div class="label">One colour · forma-symbol-mono-ink.svg</div></div>
+      <div><div class="tile" style="background:var(--ink)"><img src="forma-symbol-mono-white.svg" alt=""></div><div class="label">One colour white · …-mono-white.svg</div></div>
+    </div>
+  </div>
+
+  <div class="module">
+    <h2>Android icon</h2>
+    <p>Three 1024 px layers on the 108 dp grid. The disc is the 66 dp safe circle, so on a round launcher the launcher's own circle plays the disc: the stem's corner lands near the edge, as in your construction. Background: object white <code>#F7F7F5</code>. Monochrome: the one-colour version, which Android tints from the wallpaper.</p>
+    <div class="row">
+      <div><div class="launch" style="width:120px;height:120px;border-radius:50%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label">Circle · 120</div></div>
+      <div><div class="launch" style="width:120px;height:120px;border-radius:32%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label">Squircle · 120</div></div>
+      <div><div class="launch" style="width:48px;height:48px;border-radius:50%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label">48</div></div>
+      <div><div class="launch" style="width:48px;height:48px;border-radius:32%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label">48</div></div>
+      <div><div class="launch themed" style="width:120px;height:120px;border-radius:50%"><img src="android-icon-monochrome.png" alt=""></div><div class="label">Themed · 120</div></div>
+      <div><div class="launch themed" style="width:48px;height:48px;border-radius:50%"><img src="android-icon-monochrome.png" alt=""></div><div class="label">Themed · 48</div></div>
+    </div>
+  </div>
+
+  <div class="module">
+    <h2>On a home screen</h2>
+    <div class="wall" style="background:linear-gradient(135deg,#E9EEF5,#F5EFE8)">
+      <div><div class="launch" style="width:52px;height:52px;border-radius:50%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label">forma</div></div>
+      <div><div class="launch themed" style="width:52px;height:52px;border-radius:50%"><img src="android-icon-monochrome.png" alt=""></div><div class="label">themed</div></div>
+    </div>
+    <div class="wall" style="background:linear-gradient(135deg,#1F2630,#3A3030);margin-top:12px">
+      <div><div class="launch" style="width:52px;height:52px;border-radius:50%;background:#F7F7F5"><img src="android-icon-foreground.png" alt=""></div><div class="label" style="color:#AAA">forma</div></div>
+      <div><div class="launch" style="width:52px;height:52px;border-radius:50%;background:#2B3140"><img src="android-icon-monochrome.png" style="filter:invert(85%)" alt=""></div><div class="label" style="color:#AAA">themed</div></div>
+    </div>
+  </div>
+
+  <div class="module">
+    <h2>Small sizes and the rest</h2>
+    <div class="row">
+      <div><img src="favicon.png" width="48" height="48" alt=""><div class="label">favicon 48</div></div>
+      <div><img src="favicon-16.png" width="16" height="16" alt=""><div class="label">16</div></div>
+      <div><img src="favicon-16.png" width="64" height="64" style="image-rendering:pixelated" alt=""><div class="label">16, zoomed</div></div>
+      <div><div style="width:120px;height:200px;border-radius:16px;background:var(--ground);display:grid;place-items:center"><img src="splash-icon.png" width="96" alt=""></div><div class="label">splash</div></div>
+      <div><img src="icon.png" width="96" alt="" style="border-radius:8px"><div class="label">icon.png (iOS / web)</div></div>
+    </div>
+  </div>
+
+  <div class="module">
+    <h2>With the wordmark</h2>
+    <div class="lock" style="font-size:96px"><img src="forma-symbol.svg" alt="">forma</div>
+    <div class="lock" style="font-size:40px;margin-top:24px"><img src="forma-symbol.svg" alt="">forma</div>
+  </div>
+
+  <div class="module">
+    <h2>Files</h2>
+    <table>
+      <tr><th>File</th><th>Use</th></tr>
+      <tr><td><code>forma-symbol*.svg</code>, <code>forma-badge*.svg</code></td><td>Master vectors (README, GitHub, docs, social)</td></tr>
+      <tr><td><code>android-icon-foreground.png</code> / <code>-background.png</code> / <code>-monochrome.png</code></td><td>App icon layers, 1024 px, replace the same names in <code>assets/</code></td></tr>
+      <tr><td><code>icon.png</code></td><td>Legacy / iOS / web icon, 1024 px, full bleed</td></tr>
+      <tr><td><code>splash-icon.png</code></td><td>Splash, transparent, on ground</td></tr>
+      <tr><td><code>favicon.png</code>, <code>favicon-16.png</code></td><td>Web preview tab</td></tr>
+    </table>
+  </div>
+</div></body></html>

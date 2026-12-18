@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>forma · brand guidelines</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,300,0..1,0&display=swap');
+
+:root {
+  /* shadcn core (values from forma.yml; OKLCH from palettes.json) */
+  --background: oklch(0.961 0.003 106.4);          /* ground #F2F2F0 */
+  --foreground: oklch(0.192 0.004 286.0);          /* ink #141416 */
+  --card: oklch(0.976 0.003 106.4);                /* object #F7F7F5 */
+  --card-foreground: oklch(0.192 0.004 286.0);
+  --popover: oklch(0.976 0.003 106.4);
+  --popover-foreground: oklch(0.192 0.004 286.0);
+  --primary: oklch(0.682 0.211 37.7);              /* signal orange #FF5A1F */
+  --primary-foreground: oklch(0.192 0.004 286.0);  /* ink, never white */
+  --secondary: oklch(0.976 0.003 106.4);           /* white key */
+  --secondary-foreground: oklch(0.192 0.004 286.0);
+  --muted: oklch(0.933 0.004 106.5);               /* well #E9E9E6 */
+  --muted-foreground: oklch(0.451 0.008 286.1);    /* ink 2 #55555A */
+  --accent: oklch(0.933 0.004 106.5);              /* hover/selected surface = well; the memorable colour is --primary */
+  --accent-foreground: oklch(0.192 0.004 286.0);
+  --destructive: oklch(0.192 0.004 286.0);         /* ink: red belongs to the body only */
+  --border: oklch(0.893 0.005 106.5);              /* seam #DCDCD8 */
+  --input: oklch(0.933 0.004 106.5);
+  --ring: oklch(0.192 0.004 286.0);
+  --radius: 20px;
+  --success: oklch(0.635 0.146 155.6);             /* #1FA463 */
+  --warning: oklch(0.567 0.212 28.8);              /* alert as ring */
+  --info: oklch(0.607 0.198 259.4);                /* back blue */
+  --chart-1: #141416; --chart-2: #FFC21A; --chart-3: #2E7CF6; --chart-4: #1A9558; --chart-5: #68686D;
+
+  /* Brand-specific extensions */
+  --font-display: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Sans Condensed', 'Hanken Grotesk', sans-serif; /* the instrument face: NOT monospace, always caps */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --ground: #F2F2F0; --object: #F7F7F5; --highlight: #FFFFFF; --well: #E9E9E6; --seam: #DCDCD8;
+  --ink: #141416; --ink-2: #55555A; --ink-3: #68686D;
+  --signal: #FF5A1F; --signal-ink: #B4400F;
+  --set-green: #1FA463; --set-green-mark: #1A9558; --food: #FFC21A; --back: #2E7CF6; --alert: #D7261E;
+  --coach-warm: #FFD9C7; --coach-cool: #E4E3F2;
+
+  --shadow-raised: inset 0 1px 0 #FFFFFF, 1px 2px 4px rgba(20,20,22,0.06), 4px 14px 24px -8px rgba(20,20,22,0.12);
+  --shadow-key: inset 0 1px 0 #FFFFFF, 1px 2px 3px rgba(20,20,22,0.10), 2px 8px 14px -6px rgba(20,20,22,0.14);
+  --shadow-key-down: inset 0 1px 0 rgba(255,255,255,0.6), 0px 1px 1px rgba(20,20,22,0.10);
+  --shadow-lifted: inset 0 1px 0 #FFFFFF, 2px 4px 8px rgba(20,20,22,0.06), 8px 28px 48px -12px rgba(20,20,22,0.18);
+  --shadow-well: inset 0 2px 3px rgba(20,20,22,0.08), inset 0 -1px 0 rgba(255,255,255,0.7);
+  --dome-white: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F7F7F5 45%, #ECECE9 100%);
+  --dome-signal: radial-gradient(circle at 35% 30%, #FF8A5C 0%, #FF5A1F 50%, #E64A12 100%);
+  --dome-food: radial-gradient(circle at 35% 30%, #FFD866 0%, #FFC21A 50%, #E8AD08 100%);
+  --dome-back: radial-gradient(circle at 35% 30%, #74A9FE 0%, #2E7CF6 50%, #2369D6 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-body); font-weight: 400; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+
+/* type primitives */
+.caps { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.num { font-family: var(--font-mono); font-weight: 400; text-transform: uppercase; }
+.light { font-weight: 300; }
+.why { font-size: 14px; line-height: 20px; color: var(--ink-2); display: flex; align-items: center; gap: 4px; }
+.icon { font-family: 'Material Symbols Rounded'; font-weight: 300; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; -webkit-font-feature-settings: 'liga'; }
+.icon.fill { font-variation-settings: 'FILL' 1, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
+.why .icon { font-size: 16px; }
+
+/* material primitives (the only ones Forma uses) */
+.module { background: var(--object); border-radius: 20px; padding: 20px; box-shadow: var(--shadow-raised); }
+.key { background: var(--object); border: 0; border-radius: 14px; min-height: 48px; padding: 0 20px; box-shadow: var(--shadow-key); font-family: var(--font-body); font-weight: 500; font-size: 16px; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: box-shadow 150ms var(--ease), transform 150ms var(--ease); }
+.key:active, .key.down { box-shadow: var(--shadow-key-down); transform: translateY(1px); transition-duration: 90ms; }
+.key.signal { background: var(--signal); }
+.key.done { background: var(--set-green); }
+.key.code { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.knob { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--dome-white); box-shadow: var(--shadow-key); display: inline-flex; align-items: center; justify-content: center; color: var(--ink); cursor: pointer; flex: none; transition: box-shadow 150ms var(--ease), transform 150ms var(--ease); }
+.knob:active { box-shadow: var(--shadow-key-down); transform: translateY(1px); transition-duration: 90ms; }
+.knob.signal { background: var(--dome-signal); } .knob.food { background: var(--dome-food); } .knob.back { background: var(--dome-back); }
+.knob.s48 { width: 48px; height: 48px; } .knob.s64 { width: 64px; height: 64px; }
+.well { background: var(--well); border-radius: 10px; box-shadow: var(--shadow-well); }
+.led { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; box-shadow: inset 0 1px 1px rgba(255,255,255,0.5); }
+.led.off { border: 1px solid var(--seam); box-shadow: none; }
+.led.caution { border: 2px solid var(--alert); box-shadow: none; }
+.led.green { background: var(--set-green-mark); } .led.food { background: var(--food); } .led.back { background: var(--back); } .led.alert { background: var(--alert); }
+.seam { height: 1px; background: var(--seam); }
+.meter { height: 10px; border-radius: 5px; background: var(--well); box-shadow: var(--shadow-well); overflow: hidden; position: relative; }
+.meter > i { display: block; height: 100%; border-radius: 5px; background: var(--food); }
+.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 10px; background: var(--well); box-shadow: var(--shadow-well); font-family: var(--font-mono); font-weight: 500; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
+
+/* coach sphere */
+.sphere { position: relative; border-radius: 50%; overflow: hidden; background: var(--object); box-shadow: var(--shadow-raised); flex: none; }
+.sphere .light { position: absolute; inset: 0; opacity: 0.7; background: radial-gradient(circle at 30% 30%, #FFD9C7 0%, rgba(255,217,199,0) 55%), radial-gradient(circle at 75% 75%, #E4E3F2 0%, rgba(228,227,242,0) 60%); }
+.sphere.busy .light { animation: turn 4s linear infinite; }
+.sphere .spec { position: absolute; inset: 0; background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 28%); }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sphere.busy .light { animation: none; } }
+
+/* layout */
+#toc { position: fixed; left: 0; top: 0; height: 100vh; width: 180px; z-index: 50; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding: 0 28px; gap: 8px; border-right: 1px solid var(--border); background: var(--background); }
+#toc .brand { font-weight: 300; font-size: 28px; letter-spacing: -0.01em; margin-bottom: 20px; }
+.toc-link { font-family: var(--font-body); font-size: 14px; color: var(--muted-foreground); text-decoration: none; display: flex; gap: 10px; align-items: baseline; transition: color 150ms var(--ease); }
+.toc-link span { font-family: var(--font-mono); font-weight: 500; font-size: 11px; letter-spacing: 0.08em; color: var(--ink-3); width: 16px; }
+.toc-link:hover { color: var(--foreground); }
+.toc-link.active { color: var(--foreground); }
+.toc-link.active span { color: var(--signal-ink); }
+main { margin-left: 180px; }
+.container { max-width: 1120px; margin: 0 auto; padding: 0 56px; }
+section { padding: 112px 0; border-top: 1px solid var(--seam); }
+section#hero { border-top: 0; padding: 0; overflow: hidden; }
+.section-label { margin-bottom: 12px; }
+.section-heading { font-weight: 300; font-size: 50px; line-height: 56px; letter-spacing: -0.015em; margin-bottom: 20px; max-width: 18ch; }
+.lede { font-size: 18px; line-height: 28px; color: var(--ink-2); max-width: 60ch; margin-bottom: 48px; }
+h3 { font-weight: 400; font-size: 21px; line-height: 28px; letter-spacing: -0.01em; margin-bottom: 12px; }
+p { max-width: 64ch; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.row { display: flex; align-items: center; gap: 12px; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.stack > * + * { margin-top: 12px; }
+.note { font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.fig { margin-top: 12px; }
+code { font-family: var(--font-body); font-size: 14px; color: var(--ink); background: var(--well); padding: 1px 6px; border-radius: 6px; }
+
+/* hero */
+.hero { min-height: 100vh; display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 24px; position: relative; }
+.hero h1 { font-weight: 300; font-size: clamp(56px, 7.4vw, 104px); line-height: 0.98; letter-spacing: -0.03em; margin: 20px 0 28px; }
+.hero .sub { font-size: 21px; line-height: 30px; color: var(--ink-2); max-width: 30ch; }
+.hero .stage { position: relative; height: 640px; margin-right: -180px; }
+.hero .stage svg.plate { position: absolute; width: 620px; height: 620px; left: 40px; top: 10px; }
+.hero .stage .sphere { position: absolute; left: 500px; bottom: 70px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 56px; max-width: 620px; }
+.metric { padding: 16px; min-width: 0; }
+.metric .num { font-size: clamp(34px, 3.4vw, 50px); line-height: 1; letter-spacing: -0.01em; display: block; margin-bottom: 8px; }
+.metric .caps { display: block; overflow-wrap: anywhere; }
+@media (max-width: 1280px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 420px; } }
+
+/* logo */
+.logo-stage { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.lockup { display: flex; align-items: center; gap: 28px; padding: 64px 48px; }
+.wordmark { font-weight: 300; letter-spacing: -0.01em; line-height: 1; color: var(--ink); }
+.sizes { display: flex; align-items: flex-end; gap: 28px; }
+.dont { position: relative; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.dont .x { position: absolute; top: 12px; right: 12px; }
+
+/* colour */
+.swatch { border-radius: 20px; overflow: hidden; background: var(--object); box-shadow: var(--shadow-raised); }
+.swatch .chipc { height: 112px; position: relative; }
+.swatch .meta { padding: 14px 16px 16px; }
+.swatch .meta b { font-weight: 400; font-size: 16px; display: block; margin-bottom: 4px; }
+.swatch .meta .caps { display: block; font-size: 11px; line-height: 15px; }
+.ramp { display: grid; grid-template-columns: 96px repeat(11, 1fr); gap: 4px; align-items: center; margin-bottom: 6px; }
+.ramp div { height: 36px; border-radius: 6px; }
+.ramp .src { box-shadow: 0 0 0 2px var(--ink) inset; }
+.pairs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.pair { border-radius: 14px; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+.ratio { display: flex; flex-direction: column; align-items: flex-end; }
+
+/* type */
+.type-block { padding: 40px; }
+.step { margin-bottom: 36px; }
+.step .scale-meta { margin-top: 8px; }
+
+/* phones */
+.phones { display: flex; flex-wrap: wrap; gap: 40px; justify-content: flex-start; }
+.phone { width: 412px; height: 915px; background: var(--ground); border-radius: 44px; position: relative; overflow: hidden; box-shadow: var(--shadow-lifted), 0 0 0 10px #E4E4E1, 0 0 0 11px var(--seam); flex: none; }
+.phone .status { height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 28px; font-family: var(--font-mono); font-weight: 500; font-size: 13px; }
+.phone .scr { padding: 8px 24px 0; }
+.phone .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: var(--object); border-top: 1px solid var(--seam); display: flex; justify-content: space-around; align-items: flex-start; padding-top: 12px; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.015em; color: var(--ink-2); }
+.tab.sel { color: var(--ink); font-weight: 500; }
+.exrow { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; }
+.exrow + .exrow { border-top: 1px solid var(--seam); }
+.setrow { display: grid; grid-template-columns: 40px 1fr 56px; align-items: center; gap: 12px; padding: 6px 0; }
+.setrow .v { font-family: var(--font-mono); font-weight: 500; font-size: 28px; line-height: 32px; text-transform: uppercase; }
+.setrow .v small { font-size: 14px; letter-spacing: 0.06em; color: var(--ink-2); font-weight: 500; }
+.key56 { width: 56px; height: 56px; min-height: 56px; padding: 0; }
+
+/* hero key, status rows, dials, rest track */
+.hero-key { width: 80px; height: 80px; flex-direction: column; gap: 2px; }
+.hero-key .legend { font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
+.statusrow { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.statusrow .line { flex: 1; font-size: 14px; line-height: 20px; }
+.setrow.active { background: var(--well); box-shadow: var(--shadow-well); border-radius: 14px; margin: 2px -8px; padding: 6px 8px; }
+.dialwrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dial { position: relative; width: var(--ring); height: var(--ring); flex: none; cursor: grab; }
+.dial .tick { position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; }
+.dial .tick b { display: block; width: 2px; height: 6px; border-radius: 1px; background: var(--ink-3); }
+.dial .tick.long b { height: 10px; } .dial .tick.cur b { height: 12px; background: var(--signal-ink); }
+.dknob { position: absolute; left: calc((var(--ring) - var(--knob)) / 2); top: calc((var(--ring) - var(--knob)) / 2); width: var(--knob); height: var(--knob); border-radius: 50%; background: var(--dome-white); box-shadow: var(--shadow-key); }
+.dknob i { position: absolute; left: calc(50% - 1.5px); top: 8px; width: 3px; height: 14px; border-radius: 1.5px; background: var(--ink); }
+.dread { font-family: var(--font-mono); font-weight: 500; font-size: 28px; line-height: 32px; text-transform: uppercase; }
+.dread small { font-size: 14px; letter-spacing: 0.06em; color: var(--ink-2); }
+.dcap { color: var(--ink-3); }
+.resttrack { height: 12px; border-radius: 6px; background: var(--well) repeating-linear-gradient(90deg, transparent 0 calc(100% / 6 - 1px), var(--seam) calc(100% / 6 - 1px) calc(100% / 6)); box-shadow: var(--shadow-well); overflow: hidden; }
+.resttrack i { display: block; height: 100%; background: var(--ink-3); opacity: 0.35; border-radius: 6px; }
+
+/* voice */
+.never-list, .always-list { list-style: none; }
+.never-list li, .always-list li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 14px 0; border-top: 1px solid var(--seam); font-size: 16px; line-height: 24px; }
+.never-list li::before, .always-list li::before { font-family: var(--font-mono); font-weight: 500; font-size: 14px; line-height: 24px; }
+.never-list li::before { content: "×"; color: var(--ink-3); }
+.always-list li::before { content: "→"; color: var(--signal-ink); }
+.say { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.say .module p { font-size: 16px; }
+.say .bad p { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--seam); }
+
+/* personas */
+.persona .head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+
+@media (max-width: 768px) {
+  #toc { display: none; }
+  main { margin-left: 0; }
+  .container { padding: 0 20px; }
+  section { padding: 64px 0; }
+  .hero { grid-template-columns: 1fr; min-height: auto; padding: 48px 0; }
+  .hero .stage { height: 360px; margin-right: -120px; }
+  .hero .stage svg.plate { width: 360px; height: 360px; left: 20px; }
+  .hero .stage .sphere { left: 270px; bottom: 10px; }
+  .metrics, .g2, .g3, .g4, .logo-stage, .pairs, .say { grid-template-columns: 1fr 1fr; }
+  .section-heading { font-size: clamp(32px, 9vw, 50px); line-height: 1.1; }
+  .ramp { grid-template-columns: 64px repeat(11, 1fr); }
+  .phone { transform: scale(0.82); transform-origin: top left; margin-bottom: -165px; margin-right: -74px; }
+  .lockup { padding: 32px 20px; flex-wrap: wrap; }
+  .type-block { padding: 20px; overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+
+<!-- shared objects: the logo (two-arc f) and the Today plate (flat stand-in for the Blender render) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="g-plate" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#F7F7F5"/><stop offset="1" stop-color="#E9E9E6"/></radialGradient>
+    <linearGradient id="g-face" x1="0.2" y1="0.15" x2="0.8" y2="0.9"><stop offset="0" stop-color="#E8E8E5"/><stop offset="0.45" stop-color="#F1F1EF"/><stop offset="1" stop-color="#F7F7F5"/></linearGradient>
+    <radialGradient id="g-knob" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FF8A5C"/><stop offset="0.5" stop-color="#FF5A1F"/><stop offset="1" stop-color="#E64A12"/></radialGradient>
+    <filter id="f-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="f-contact" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <symbol id="plate-hubless" viewBox="-6 -6 116 116">
+      <ellipse cx="53" cy="57" rx="47" ry="46" fill="#141416" opacity="0.13" filter="url(#f-soft)"/>
+      <ellipse cx="51.5" cy="53" rx="49" ry="49" fill="#141416" opacity="0.08" filter="url(#f-contact)"/>
+      <circle cx="50" cy="50" r="50" fill="url(#g-plate)"/>
+      <path d="M50 0 A50 50 0 0 1 100 50 A50 50 0 0 1 50 100" fill="none" stroke="#DCDCD8" stroke-width="0.6"/>
+      <circle cx="50" cy="50" r="41" fill="url(#g-face)"/>
+      <circle cx="50" cy="50" r="41" fill="none" stroke="#DCDCD8" stroke-width="0.5"/>
+      <path d="M79 79 A41 41 0 0 1 21 79" fill="none" stroke="#FFFFFF" stroke-width="0.8" opacity="0.8"/>
+      <circle cx="50" cy="50" r="18" fill="#F4F4F2" stroke="#DCDCD8" stroke-width="0.6"/>
+    </symbol>
+    <!-- the logo: the two-arc f (identity/logo/build_symbol.py, version C). Knob at the centre, viewBox = the disc. -->
+    <symbol id="f-symbol" viewBox="-1.53659 -1.53659 3.07318 3.07318"><circle r="0.46341" fill="#FF5A1F"/><g fill="none" stroke="#141416" stroke-width="0.33333" stroke-linecap="butt"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g></symbol>
+    <symbol id="f-badge" viewBox="-1.53659 -1.53659 3.07318 3.07318"><circle r="1.53659" fill="#F7F7F5"/><circle r="0.46341" fill="#FF5A1F"/><g fill="none" stroke="#141416" stroke-width="0.33333" stroke-linecap="butt"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g></symbol>
+    <symbol id="f-reversed" viewBox="-1.53659 -1.53659 3.07318 3.07318"><circle r="0.46341" fill="#FF5A1F"/><g fill="none" stroke="#F7F7F5" stroke-width="0.33333" stroke-linecap="butt"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g></symbol>
+    <symbol id="f-mono" viewBox="-1.53659 -1.53659 3.07318 3.07318"><mask id="m-fmono"><rect x="-3" y="-3" width="6" height="6" fill="#fff"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000" fill="none" stroke="#000" stroke-width="0.55556"/><rect x="0" y="-0.27778" width="0.11111" height="0.55556" fill="#000"/></mask><circle r="0.46341" fill="#141416" mask="url(#m-fmono)"/><g fill="none" stroke="#141416" stroke-width="0.33333" stroke-linecap="butt"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g></symbol>
+  </defs>
+</svg>
+
+<nav id="toc">
+  <div class="brand">forma</div>
+  <a href="#hero" class="toc-link"><span>00</span>Brand</a>
+  <a href="#logo" class="toc-link"><span>01</span>Logo</a>
+  <a href="#positioning" class="toc-link"><span>02</span>Positioning</a>
+  <a href="#color" class="toc-link"><span>03</span>Colour</a>
+  <a href="#typography" class="toc-link"><span>04</span>Typography</a>
+  <a href="#visuals" class="toc-link"><span>05</span>Material</a>
+  <a href="#components" class="toc-link"><span>06</span>Components</a>
+  <a href="#screens" class="toc-link"><span>07</span>Screens</a>
+  <a href="#icons" class="toc-link"><span>08</span>Icons</a>
+  <a href="#personas" class="toc-link"><span>09</span>Personas</a>
+  <a href="#voice" class="toc-link"><span>10</span>Voice</a>
+</nav>
+
+<main>
+
+<!-- 00 HERO -->
+<section id="hero">
+  <div class="container hero">
+    <div>
+      <div class="caps">00 · forma · a training instrument for one body</div>
+      <h1>Train the body you have.</h1>
+      <p class="sub">Your body, your rules, your code. A precision instrument tuned to one body, and you hold the screwdriver.</p>
+      <div class="metrics">
+        <div class="module metric"><span class="num">1</span><span class="caps">Body it is tuned to</span></div>
+        <div class="module metric"><span class="num">170</span><span class="caps">G protein, every day</span></div>
+        <div class="module metric"><span class="num">1</span><span class="caps">Orange key per screen</span></div>
+        <div class="module metric"><span class="num">0</span><span class="caps">Subscriptions</span></div>
+      </div>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <svg class="plate"><use href="#f-badge"/></svg>
+      <div class="sphere busy" style="width:96px;height:96px"><div class="light"></div><div class="spec"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 01 LOGO -->
+<section id="logo">
+  <div class="container">
+    <div class="caps section-label">01 · Logo</div>
+    <h2 class="section-heading">The two-arc f.</h2>
+    <p class="lede">One form used twice: a quarter circle. The upper one is the hook, the same one dropped by its radius is the stem and crossbar, and it runs over a signal-orange knob, the hub of the old plate. Every size comes from the arc's radius, so the f is built, not drawn. The wordmark is <code>forma</code>, lowercase, Hanken Grotesk Light.</p>
+
+    <div class="logo-stage">
+      <div class="module lockup">
+        <svg width="150" height="150" style="margin-right:-40px"><use href="#f-symbol"/></svg>
+        <div>
+          <div class="wordmark" style="font-size:96px">forma</div>
+          <div style="font-size:21px;color:var(--ink-2);margin-top:12px">Train the body you have.</div>
+        </div>
+      </div>
+      <div class="module stack">
+        <h3>Construction</h3>
+        <p class="note">Unit r = arc radius, to the middle of the stroke; knob centre = origin. Stroke r/3, square ends. Hook centred on the knob, 9 o'clock to 12. Stem = the hook moved down by r: its end is centred on the knob and drawn over it.</p>
+        <div class="seam"></div>
+        <p class="note">Disc centred on the knob, edge through the stem's outer bottom corner (1.537 r). Gap knob → hook = hook → disc edge (0.370 r), which sets the knob: 0.463 r, so knob : gap = 5 : 4.</p>
+        <div class="seam"></div>
+        <p class="note">Only the knob takes colour. Clear space = one gap outside the disc. Smallest: 16 px. One-colour versions cut the knob free of the stem by a third of the stroke. A fork recolours the knob with its own accent; the arcs stay.</p>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-top:16px">
+      <div class="module stack"><div class="caps">Symbol</div><svg width="120" height="120"><use href="#f-symbol"/></svg></div>
+      <div class="module stack"><div class="caps">Badge · app icon</div><svg width="120" height="120"><use href="#f-badge"/></svg></div>
+      <div class="module stack" style="background:#141416"><div class="caps" style="color:#C2C2C7">Reversed</div><svg width="120" height="120"><use href="#f-reversed"/></svg></div>
+      <div class="module stack"><div class="caps">One colour · themed icon</div><svg width="120" height="120"><use href="#f-mono"/></svg></div>
+    </div>
+    <div class="module stack" style="margin-top:16px">
+      <div class="caps">Sizes · 96 · 48 · 32 · 24 · 16</div>
+      <div class="sizes"><svg width="96" height="96"><use href="#f-badge"/></svg><svg width="48" height="48"><use href="#f-badge"/></svg><svg width="32" height="32"><use href="#f-symbol"/></svg><svg width="24" height="24"><use href="#f-symbol"/></svg><svg width="16" height="16"><use href="#f-symbol"/></svg></div>
+      <p class="note">Files: <code>identity/logo/</code> (SVG masters, Android icon layers, icon, splash, favicons), all drawn by <code>build_symbol.py</code>.</p>
+    </div>
+
+    <h3 style="margin-top:56px">Don't</h3>
+    <div class="grid g4">
+      <div class="module dont"><span class="icon x" style="color:var(--ink-3)">close</span>
+        <svg width="72" height="72" style="transform:scaleX(-1) rotate(-12deg)"><use href="#f-symbol"/></svg><p class="note">Rotate or mirror it</p></div>
+      <div class="module dont"><span class="icon x" style="color:var(--ink-3)">close</span>
+        <svg width="72" height="72" viewBox="-1.53659 -1.53659 3.07318 3.07318"><circle r="0.4634" fill="#141416"/><g fill="none" stroke="#FF5A1F" stroke-width="0.3333"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g></svg><p class="note">Colour the arcs or blacken the knob</p></div>
+      <div class="module dont"><span class="icon x" style="color:var(--ink-3)">close</span>
+        <svg width="72" height="72" viewBox="-1.53659 -1.53659 3.07318 3.07318"><g fill="none" stroke="#141416" stroke-width="0.6000"><path d="M-1.00000 0.00000 A1.00000 1.00000 0 0 1 0 -1.00000"/><path d="M-1.00000 1.00000 A1.00000 1.00000 0 0 1 0 0.00000"/></g><circle r="0.3244" fill="#FF5A1F"/></svg><p class="note">Change the stroke, knob or gaps by eye</p></div>
+      <div class="module dont"><span class="icon x" style="color:var(--ink-3)">close</span>
+        <div class="wordmark" style="font-family:var(--font-mono);font-weight:500;font-size:40px;color:var(--signal)">FORMA</div><p class="note">Set the wordmark in caps, Plex or orange</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 POSITIONING -->
+<section id="positioning">
+  <div class="container">
+    <div class="caps section-label">02 · Positioning</div>
+    <h2 class="section-heading">Not a better logbook. An instrument for one body.</h2>
+    <div class="grid g3">
+      <div class="module stack"><div class="caps">A · Adapts</div><h3>Train the body you have.</h3><p class="note">Rules start from your body, not an average lifter: double progression, deload cycles, knee lifts −20%, hinges never to failure.</p></div>
+      <div class="module stack"><div class="caps">B · Explains</div><h3>Every number has a why.</h3><p class="note">Under each set, the goal and last time. After each workout, one line per exercise: <i>Já ajustei</i>, <i>Sobe sozinho</i>. Every change can be undone.</p></div>
+      <div class="module stack"><div class="caps">C · Opens</div><h3>Your body, your rules, your code.</h3><p class="note">Open source, your own database and Claude key. Rules in readable files. One accent token recolours the whole app.</p></div>
+    </div>
+    <div class="module" style="margin-top:16px;padding:40px">
+      <div class="caps" style="margin-bottom:16px">Archetype · Creator 70 + Sage 30 · the instrument maker's bench</div>
+      <p style="font-weight:300;font-size:38px;line-height:44px;letter-spacing:-0.015em;max-width:24ch">For lifters who train around a real body and want to be told exactly what to do today.</p>
+      <p class="note" style="margin-top:20px">Forma is the training instrument that adapts to you, explains every number, and is yours to open up. Calm and precise where the category is loud; tuned to one person where it is built for the average.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 03 COLOUR -->
+<section id="color">
+  <div class="container">
+    <div class="caps section-label">03 · Colour</div>
+    <h2 class="section-heading">Colour appears. Clean stays.</h2>
+    <p class="lede">About 90% white family, 8% ink, 2–5% colour. Every surface is the same matte white, told apart by light. Colour is a part you press or a light that turns on, and each colour has one job.</p>
+
+    <h3>The whites (the material)</h3>
+    <div class="grid g4" style="grid-template-columns:repeat(5,1fr)">
+      <div class="swatch"><div class="chipc" style="background:#F2F2F0"></div><div class="meta"><b>Ground</b><span class="caps">#F2F2F0</span><span class="caps">oklch 0.961 0.003 106</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#F7F7F5;box-shadow:var(--shadow-raised)"></div><div class="meta"><b>Object</b><span class="caps">#F7F7F5</span><span class="caps">oklch 0.976 0.003 106</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#FFFFFF"></div><div class="meta"><b>Highlight</b><span class="caps">#FFFFFF</span><span class="caps">top bevel only</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#E9E9E6;box-shadow:var(--shadow-well)"></div><div class="meta"><b>Well</b><span class="caps">#E9E9E6</span><span class="caps">oklch 0.933 0.004 107</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#DCDCD8"></div><div class="meta"><b>Seam</b><span class="caps">#DCDCD8</span><span class="caps">lines only, never text</span></div></div>
+    </div>
+
+    <h3 style="margin-top:40px">Ink (the print)</h3>
+    <div class="grid g3">
+      <div class="swatch"><div class="chipc" style="background:#141416"></div><div class="meta"><b>Ink</b><span class="caps">#141416 · 16.41:1 on ground</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#55555A"></div><div class="meta"><b>Ink 2</b><span class="caps">#55555A · 6.61:1 · why lines, labels</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#68686D"></div><div class="meta"><b>Ink 3</b><span class="caps">#68686D · 4.56:1 on well · lightest text</span></div></div>
+    </div>
+
+    <h3 style="margin-top:40px">Signal and functions (one colour, one job)</h3>
+    <div class="grid g3">
+      <div class="swatch"><div class="chipc" style="background:#FF5A1F"></div><div class="meta"><b>Signal orange · press this next</b><span class="caps">#FF5A1F · oklch 0.682 0.211 37.7</span><span class="caps">One per screen · ink legend 5.90:1</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#B4400F"></div><div class="meta"><b>Signal ink · orange as text</b><span class="caps">#B4400F · 5.09:1 on ground</span><span class="caps">Links, thin lines, the "now" tick</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#1A9558"><span class="icon" style="position:absolute;left:16px;bottom:14px;font-variation-settings:'FILL' 1">check_circle</span></div><div class="meta"><b>Set green · done</b><span class="caps">#1A9558 · key face + filled check · ink 4.80:1</span><span class="caps">Also goal dot / LED (3.42:1) · #1FA463 = knob dome only</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:var(--dome-food)"><span class="icon" style="position:absolute;left:16px;bottom:14px">restaurant</span></div><div class="meta"><b>Food yellow · food</b><span class="caps">#FFC21A · ink 11.38:1</span><span class="caps">Knob and meter fill; never a warning</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:var(--dome-back)"><span class="icon" style="position:absolute;left:16px;bottom:14px">straighten</span></div><div class="meta"><b>Back blue · back check</b><span class="caps">#2E7CF6 · ink 4.67:1, never darken</span><span class="caps">Dial knob, LED; never links or info</span></div></div>
+      <div class="swatch"><div class="chipc" style="background:#F7F7F5;display:flex;align-items:center;gap:16px;padding:0 20px"><span class="led alert" style="width:16px;height:16px"></span><span class="led caution" style="width:16px;height:16px"></span></div><div class="meta"><b>Alert red · the body's red flags</b><span class="caps">#D7261E · LED only, no text on red</span><span class="caps">Filled = red flag · ring = caution</span></div></div>
+    </div>
+
+    <h3 style="margin-top:40px">Coach light</h3>
+    <div class="module row" style="gap:24px">
+      <div class="sphere busy" style="width:96px;height:96px"><div class="light"></div><div class="spec"></div></div>
+      <div class="row"><div style="width:48px;height:48px;border-radius:14px;background:#FFD9C7"></div><span class="caps">#FFD9C7 · lit side</span></div>
+      <div class="row"><div style="width:48px;height:48px;border-radius:14px;background:#E4E3F2"></div><span class="caps">#E4E3F2 · shaded side</span></div>
+      <p class="note" style="max-width:34ch">The only tint in the app, inside a white sphere, only where the coach speaks. It must still read white.</p>
+    </div>
+
+    <h3 style="margin-top:40px">Scales (for tints and forks; the UI uses the named tokens)</h3>
+    <div class="module">
+      <div class="ramp"><span class="caps">Primary</span><div style="background:#FEF4F1"></div><div style="background:#FFE5DD"></div><div style="background:#FECCBD"></div><div style="background:#FEAA91"></div><div style="background:#FF7F57"></div><div class="src" style="background:#FF5A1F"></div><div style="background:#CB3E00"></div><div style="background:#A03003"></div><div style="background:#7A2301"></div><div style="background:#581600"></div><div style="background:#3B0B00"></div></div>
+      <div class="ramp"><span class="caps">Success</span><div style="background:#EEFBF2"></div><div style="background:#D9F3E1"></div><div style="background:#B7E7C7"></div><div style="background:#8AD7A6"></div><div style="background:#5AC285"></div><div class="src" style="background:#1FA463"></div><div style="background:#048D52"></div><div style="background:#006F3F"></div><div style="background:#01532E"></div><div style="background:#033B20"></div><div style="background:#012612"></div></div>
+      <div class="ramp"><span class="caps">Food</span><div style="background:#FDF6E8"></div><div style="background:#F8EACC"></div><div style="background:#F0D69F"></div><div class="src" style="background:#FFC21A"></div><div style="background:#D4A002"></div><div style="background:#B68904"></div><div style="background:#956F03"></div><div style="background:#755701"></div><div style="background:#594100"></div><div style="background:#3F2D01"></div><div style="background:#281C00"></div></div>
+      <div class="ramp"><span class="caps">Back</span><div style="background:#F2F7FF"></div><div style="background:#E1ECFE"></div><div style="background:#C4DBFE"></div><div style="background:#9FC4FF"></div><div style="background:#74A9FE"></div><div style="background:#458DFF"></div><div class="src" style="background:#2E7CF6"></div><div style="background:#1957B5"></div><div style="background:#124189"></div><div style="background:#0D2E61"></div><div style="background:#061C41"></div></div>
+      <div class="ramp"><span class="caps">Alert</span><div style="background:#FEF4F2"></div><div style="background:#FEE4E0"></div><div style="background:#FECBC3"></div><div style="background:#FFA99C"></div><div style="background:#FF7C6C"></div><div style="background:#F74A3C"></div><div class="src" style="background:#D7261E"></div><div style="background:#A81F18"></div><div style="background:#7F1711"></div><div style="background:#5A110C"></div><div style="background:#3C0805"></div></div>
+      <div class="ramp"><span class="caps">Neutral</span><div style="background:#F6F6FC"></div><div style="background:#EAEAF0"></div><div style="background:#D8D8DE"></div><div style="background:#C2C2C7"></div><div style="background:#A9A9AE"></div><div style="background:#909095"></div><div style="background:#75757A"></div><div class="src" style="background:#68686D"></div><div style="background:#444449"></div><div style="background:#303034"></div><div style="background:#1E1E22"></div></div>
+      <div class="ramp" style="margin-top:8px"><span></span><span class="caps">50</span><span class="caps">100</span><span class="caps">200</span><span class="caps">300</span><span class="caps">400</span><span class="caps">500</span><span class="caps">600</span><span class="caps">700</span><span class="caps">800</span><span class="caps">900</span><span class="caps">950</span></div>
+    </div>
+
+    <h3 style="margin-top:40px">Contrast pairs (WCAG 2.2)</h3>
+    <div class="pairs">
+      <div class="pair" style="background:var(--dome-signal)"><span style="font-weight:500">Começar</span><span class="ratio"><b class="num" style="font-size:28px">5.90</b><span class="caps" style="color:var(--ink)">Ink on orange · AA (white 3.12 · never)</span></span></div>
+      <div class="pair" style="background:#F7F7F5;box-shadow:var(--shadow-key)"><span style="font-weight:500">Editar</span><span class="ratio"><b class="num" style="font-size:28px">17.15</b><span class="caps" style="color:var(--ink)">Ink on object · AAA</span></span></div>
+      <div class="pair" style="background:#2E7CF6"><span style="font-weight:500">Dor 2</span><span class="ratio"><b class="num" style="font-size:28px">4.67</b><span class="caps" style="color:var(--ink)">Ink on blue · AA, tightest</span></span></div>
+      <div class="pair well"><span style="color:#68686D">Estimativa</span><span class="ratio"><b class="num" style="font-size:28px">4.56</b><span class="caps">Ink 3 on well · AA</span></span></div>
+      <div class="pair" style="background:#F2F2F0;box-shadow:inset 0 0 0 1px var(--seam)"><span style="color:#B4400F">Ver regras</span><span class="ratio"><b class="num" style="font-size:28px">5.09</b><span class="caps">Signal ink on ground · AA</span></span></div>
+      <div class="pair" style="background:#D7261E"><span style="font-weight:500">—</span><span class="ratio"><b class="num" style="font-size:28px">3.67</b><span class="caps" style="color:var(--ink)">Ink on red · no text on red</span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 TYPOGRAPHY -->
+<section id="typography">
+  <div class="container">
+    <div class="caps section-label">04 · Typography</div>
+    <h2 class="section-heading">One voice, one instrument.</h2>
+    <p class="lede">Hanken Grotesk speaks: titles, coach, body, in Light and Regular. IBM Plex Sans Condensed measures: numbers and labels, always in caps. Their cap heights match (0.697 / 0.698), so a title and a number share a baseline. No monospace anywhere. Sizes below are dp on the phone.</p>
+
+    <div class="module type-block" style="margin-bottom:16px">
+      <div class="spread" style="margin-bottom:32px"><h3 style="margin:0">IBM Plex Sans Condensed · always caps · the instrument</h3><span class="caps">OFL · 400 / 500</span></div>
+      <div class="step"><div class="num" style="font-size:120px;line-height:112px;letter-spacing:-2px">1:30</div><div class="caps scale-meta">timer · Plex Cond 400 · 120 / 112 · −2</div></div>
+      <div class="step"><div class="num" style="font-size:90px;line-height:84px;letter-spacing:-1.5px">72,5 kg <span style="font-family:var(--font-mono);font-weight:500;font-size:28px;letter-spacing:0">× 8</span></div><div class="caps scale-meta">hero · Plex Cond 400 · 90 / 84 · −1.5 (with data for × 8)</div></div>
+      <div class="step"><div class="num" style="font-size:50px;line-height:48px;letter-spacing:-0.5px">820 kcal</div><div class="caps scale-meta">stat · Plex Cond 400 · 50 / 48 · −0.5</div></div>
+      <div class="step"><div class="num" style="font-family:var(--font-mono);font-weight:500;font-size:28px;line-height:32px">S2 · 70 kg × 8</div><div class="caps scale-meta">data · Plex Cond 500 · 28 / 32 · 0 · anything read mid-set</div></div>
+      <div class="step" style="margin:0"><div class="caps" style="color:var(--ink);font-size:12px">01 hoje · ciclo 2/4 · aquecimento · descanso</div><div class="caps scale-meta" style="font-size:11px;color:var(--ink-3)">label · Plex Cond 500 · 12 / 16 · +1.0</div></div>
+    </div>
+
+    <div class="module type-block">
+      <div class="spread" style="margin-bottom:32px"><h3 style="margin:0">Hanken Grotesk · the voice</h3><span class="caps">OFL · 300 / 400 / 500</span></div>
+      <div class="step"><div style="font-weight:300;font-size:38px;line-height:44px;letter-spacing:-0.6px">Romanian Deadlift</div><div class="caps scale-meta">title · Hanken 300 · 38 / 44 · −0.6 · never under 20</div></div>
+      <div class="step"><div style="font-size:21px;line-height:28px;letter-spacing:-0.2px">Lower A - Hinge · próximo da rotação</div><div class="caps scale-meta">heading · Hanken 400 · 21 / 28 · −0.2</div></div>
+      <div class="step"><div style="font-size:16px;line-height:24px;max-width:52ch">Rows subiram 2 de 3 séries. Já ajustei: 75 kg na próxima. Hip Thrust fica em 100 kg: joelho marcou 4 ontem.</div><div class="caps scale-meta">body · Hanken 400 · 16 / 24 · coach text</div></div>
+      <div class="step"><div style="font-weight:500;font-size:16px;line-height:20px">Começar treino</div><div class="caps scale-meta">button · Hanken 500 · 16 / 20 · +0.1 · key legends</div></div>
+      <div class="step"><div class="why"><span class="icon">subdirectory_arrow_right</span>+2,5 kg: bateu 3×8 na última</div><div class="caps scale-meta">small · Hanken 400 · 14 / 20 · ink 2 · the why line</div></div>
+      <div class="step" style="margin:0"><div style="font-size:12px;line-height:16px;letter-spacing:0.2px">hoje · treino · comida · coach · corpo</div><div class="caps scale-meta">nav · Hanken 400 / 500 selected · 12 / 16 · lowercase</div></div>
+    </div>
+    <p class="note" style="margin-top:20px">On Android: one family name per weight (<code>HankenGrotesk_300Light</code>), never <code>fontWeight</code>; <code>includeFontPadding: false</code>; caps via <code>textTransform</code>. Both fonts' digits are already tabular.</p>
+  </div>
+</section>
+
+<!-- 05 MATERIAL -->
+<section id="visuals">
+  <div class="container">
+    <div class="caps section-label">05 · Material</div>
+    <h2 class="section-heading">White objects on white, one light.</h2>
+    <p class="lede">One light for the whole app and every render: from the top, slightly left. Raised = a white top edge and a soft shadow below. Pressed = the shadow shrinks and the object sinks. Sunken = a darker well with a faint shadow at its top edge. No glow, no glass, no blur, no borders.</p>
+
+    <div class="grid g4">
+      <div class="stack"><div class="module" style="height:120px"></div><div class="caps">Module · raised · r 20</div><p class="note">Cards. Parts inside are split by seams, never by more cards.</p></div>
+      <div class="stack"><div style="height:120px;display:flex;align-items:center;justify-content:center;gap:16px"><span class="key key56"><span class="icon">add</span></span><span class="key key56 down"><span class="icon">add</span></span></div><div class="caps">Key · rest / pressed · r 14</div><p class="note">Press it: shadow shrinks, 1 dp down, a haptic tick. No bounce.</p></div>
+      <div class="stack"><div style="height:120px;display:flex;align-items:center;justify-content:center;gap:12px"><span class="knob"></span><span class="knob signal"><span class="icon">play_arrow</span></span><span class="knob food s48"><span class="icon">add</span></span></div><div class="caps">Knob · dome · circle</div><p class="note">The only place colour lives. Legends ink, never white.</p></div>
+      <div class="stack"><div class="well" style="height:120px"></div><div class="caps">Well · sunken · r 10</div><p class="note">Inputs, steppers, meter tracks, photo windows.</p></div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="module stack">
+        <div class="caps">LED states</div>
+        <div class="row"><span class="led off"></span><span class="note">Off</span><span class="led green"></span><span class="note">Meta batida</span><span class="led back"></span><span class="note">Costas ok</span></div>
+        <div class="row"><span class="led caution"></span><span class="note">Caution: dor ≥ 5</span><span class="led alert"></span><span class="note">Red flag</span></div>
+        <p class="note">8 dp. The message is always printed in ink beside it. No glow, no blink.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Meter</div>
+        <div class="spread"><span class="caps" style="color:var(--ink)">Proteína</span><span class="caps" style="color:var(--ink)">112 / 170 g</span></div>
+        <div class="meter"><i style="width:66%"></i></div>
+        <p class="note">Track = well, fill = the function colour, flat. The number is always in ink beside it: the fill never carries meaning alone.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Coach sphere · thinking</div>
+        <div class="row" style="gap:20px"><div class="sphere busy" style="width:48px;height:48px"><div class="light"></div><div class="spec"></div></div><div class="sphere" style="width:32px;height:32px"><div class="light"></div><div class="spec"></div></div></div>
+        <p class="note">The inner light turns once every 4 s only while the coach is busy. No face, no name, no glow outside the sphere.</p>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="module stack">
+        <div class="caps">Objects, not people</div>
+        <p class="note">Pre-rendered white training objects (Blender, one rig, the UI's light) with at most one coloured part: the plate with its orange hub on Today, a dumbbell, a bowl with one yellow element, three stacked discs with a blue dot for the back. The shadow is baked in: never add a frame or a second shadow.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Exercise photos live in wells</div>
+        <div class="well" style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;border-radius:14px"><span class="icon" style="font-size:40px;color:var(--ink-3)">fitness_center</span></div>
+        <div class="row"><span class="caps">Fig. ·</span><span style="font-size:14px">Romanian Deadlift</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 COMPONENTS -->
+<section id="components">
+  <div class="container">
+    <div class="caps section-label">06 · Components</div>
+    <h2 class="section-heading">Keys, knobs and wells.</h2>
+    <div class="grid g2">
+      <div class="module stack">
+        <div class="caps">Buttons</div>
+        <div class="row" style="flex-wrap:wrap"><button class="key signal" style="min-height:56px">Começar · Lower A - Hinge</button></div>
+        <div class="row" style="flex-wrap:wrap"><button class="key">Editar rotina</button><button class="key code">+2,5 kg</button><button class="key code">S3</button></div>
+        <div class="row"><button class="key" style="color:var(--ink)"><span class="icon" style="font-size:20px">delete</span>Toque de novo para apagar</button></div>
+        <p class="note">Primary is the signal key: one per screen, ink legend. Everything else is a white key. Destructive is ink with tap-twice, never red.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Inputs</div>
+        <div class="row" style="gap:20px;align-items:center">
+          <div class="dialwrap"><div class="dial" data-n="16" data-cur="9" style="--ring:120px;--knob:88px"><div class="dknob"><i></i></div></div>
+            <div class="caps dcap">Fig. 2 · peso · gire ou toque</div></div>
+          <p class="note" style="flex:1">The dial is the weight control: drag to turn, one haptic tick per step; the hero number shows the value. Tap the knob to type.</p>
+        </div>
+        <div class="caps">Fallback · digitar / acessibilidade</div>
+        <div class="well row" style="height:56px;padding:0 4px 0 16px;justify-content:space-between">
+          <span class="num" style="font-family:var(--font-mono);font-weight:500;font-size:28px">72,5 <small style="font-size:14px;color:var(--ink-2);letter-spacing:0.06em">KG</small></span>
+          <span class="row" style="gap:8px"><span class="key" style="width:48px;min-height:48px;height:48px;padding:0"><span class="icon" style="font-size:20px">remove</span></span><span class="key" style="width:48px;min-height:48px;height:48px;padding:0"><span class="icon" style="font-size:20px">add</span></span></span>
+        </div>
+        <label class="caps" for="i1">Refeição</label>
+        <input id="i1" class="well" style="height:48px;width:100%;border:0;padding:0 16px;font:inherit;color:var(--ink);outline-offset:2px" placeholder="Arroz, frango, salada…">
+        <p class="note">The well with −/+ keys appears only as the type-in / accessibility fallback (tap on the dial, or TalkBack's adjustable action). Wells, no outlines. Focus = 2 dp ink ring outside.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Badges · LED + label, chips</div>
+        <div class="row" style="flex-wrap:wrap;gap:16px"><span class="row" style="gap:8px"><span class="led green"></span><span class="caps">Já ajustei</span></span><span class="row" style="gap:8px"><span class="led off"></span><span class="caps">Anotei</span></span><span class="chip">Ciclo 2/4</span><span class="chip">Descarga</span></div>
+        <p class="note">State is a light beside printed text. No coloured pills.</p>
+      </div>
+      <div class="module stack">
+        <div class="caps">Day type row</div>
+        <div class="spread"><div><div style="font-size:16px">Dia de treino · 2.500 kcal</div><div class="why"><span class="icon">subdirectory_arrow_right</span>treino registrado hoje</div></div>
+          <span class="well" style="width:52px;height:32px;border-radius:16px;position:relative;flex:none"><span style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:var(--dome-white);box-shadow:var(--shadow-key)"></span></span></div>
+        <p class="note">Switch = a white knob sliding in a well. On is shown by position, not colour.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 SCREENS -->
+<section id="screens">
+  <div class="container">
+    <div class="caps section-label">07 · Screens</div>
+    <h2 class="section-heading">Today, and the mid-set test.</h2>
+    <p class="lede">Pixel at 412 × 915 dp, pt-BR, exercise names in English. One hero + at most 3 surfaces per screen. One orange object: on Today the plate's hub is the start key, with <span class="caps" style="color:var(--ink)">Começar</span> printed on it; on the workout screen it is the next set's done key. Weight and reps are set with dials (drag to turn, tap to type).</p>
+    <div class="phones">
+
+      <!-- TODAY: hero plate (its hub is the start key) + routine module + one status module -->
+      <div class="phone" aria-label="Today screen mock">
+        <div class="status"><span>9:41</span><span class="row" style="gap:6px"><span class="icon" style="font-size:16px">signal_cellular_alt</span><span class="icon" style="font-size:16px">battery_full</span></span></div>
+        <div class="scr">
+          <div class="caps" style="margin-top:8px">01 hoje</div>
+          <div style="font-weight:300;font-size:38px;line-height:44px;letter-spacing:-0.6px;margin-top:8px">Sexta, 18 dez</div>
+          <div style="position:relative;height:300px;margin:0 -24px 0 0">
+            <div style="position:absolute;right:-110px;top:-4px;width:330px;height:330px">
+              <svg style="position:absolute;inset:0;width:100%;height:100%"><use href="#plate-hubless"/></svg>
+              <!-- the hub IS the start key: centred on the hub (viewBox -6..110, hub at 50 -> 56/116 of the box) -->
+              <button class="knob signal hero-key" style="position:absolute;left:calc(100% * 56 / 116 - 40px);top:calc(100% * 56 / 116 - 40px)" aria-label="Começar Lower A - Hinge">
+                <span class="icon" style="font-size:20px">play_arrow</span><span class="legend">Começar</span>
+              </button>
+            </div>
+            <div style="position:absolute;left:0;top:96px;width:180px">
+              <div style="font-size:21px;line-height:28px;letter-spacing:-0.2px">Lower A - Hinge</div>
+              <div class="caps" style="margin-top:6px">6 exercícios · ~60 min</div>
+              <div class="why" style="margin-top:14px"><span class="icon">subdirectory_arrow_right</span>ciclo 2 de 4</div>
+            </div>
+            <div class="caps" style="position:absolute;right:24px;bottom:2px;font-size:12px;color:var(--ink-3)">Fig. 1 · Lower A</div>
+          </div>
+          <div class="module" style="margin-top:16px;padding:8px 20px">
+            <div class="exrow"><span>Romanian Deadlift</span><span class="caps" style="color:var(--ink)">3 × 8 · 80 kg</span></div>
+            <div class="exrow"><span>Bulgarian Split Squat</span><span class="caps" style="color:var(--ink)">3 × 10 · 16 kg</span></div>
+            <div class="exrow"><span>Hip Thrust</span><span class="caps" style="color:var(--ink)">3 × 10 · 100 kg</span></div>
+            <div class="exrow"><span class="caps">+ 3 exercícios</span><span class="icon" style="font-size:16px;color:var(--ink-2)">chevron_right</span></div>
+          </div>
+          <div class="module" style="margin-top:16px;padding:0 20px">
+            <div class="statusrow">
+              <div class="sphere" style="width:32px;height:32px"><div class="light"></div><div class="spec"></div></div>
+              <span class="line">Rows: já ajustei, 75 kg na próxima.</span>
+              <span class="icon" style="font-size:16px;color:var(--ink-2)">chevron_right</span>
+            </div>
+            <div class="seam"></div>
+            <div class="statusrow">
+              <span style="width:32px;display:flex;justify-content:center"><span class="led food"></span></span>
+              <span class="line">Comida · faltam</span>
+              <span class="caps" style="color:var(--ink)">820 kcal · 58 g</span>
+              <span class="icon" style="font-size:16px;color:var(--ink-2)">chevron_right</span>
+            </div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab sel"><span class="icon fill">today</span>hoje</div>
+          <div class="tab"><span class="icon">fitness_center</span>treino</div>
+          <div class="tab"><span class="icon">restaurant</span>comida</div>
+          <div class="tab"><span class="icon">straighten</span>corpo</div>
+          <div class="tab"><span class="sphere" style="width:24px;height:24px;box-shadow:var(--shadow-key)"><span class="light"></span><span class="spec"></span></span>coach</div>
+        </div>
+      </div>
+
+      <!-- WORKOUT: header keys + title/hero number + ONE set module (sets, dials, rest track) -->
+      <div class="phone" aria-label="Workout screen mock">
+        <div class="status"><span>10:12</span><span class="row" style="gap:6px"><span class="icon" style="font-size:16px">signal_cellular_alt</span><span class="icon" style="font-size:16px">battery_full</span></span></div>
+        <div class="scr">
+          <div class="spread" style="margin-top:4px">
+            <span class="key" style="width:48px;padding:0"><span class="icon">arrow_back</span></span>
+            <span class="caps" style="color:var(--ink)">02 treino · ciclo 2/4 · 2 de 6</span>
+          </div>
+          <div style="font-weight:300;font-size:38px;line-height:44px;letter-spacing:-0.6px;margin-top:16px">Romanian Deadlift</div>
+          <div class="caps" style="margin-top:12px;color:var(--ink)">S2 de 3 · no dial</div>
+          <div class="row" style="align-items:baseline;gap:12px;margin-top:2px">
+            <span class="num" style="font-size:90px;line-height:84px;letter-spacing:-1.5px">72,5</span>
+            <span style="font-family:var(--font-mono);font-weight:500;font-size:28px;line-height:32px;text-transform:uppercase">kg × 8</span>
+          </div>
+          <div class="why" style="margin-top:4px"><span class="icon">subdirectory_arrow_right</span>+2,5 kg: bateu 3×8 na última</div>
+
+          <div class="module" style="margin-top:16px;padding:8px 16px 16px">
+            <div class="setrow"><span class="caps">S1</span><span class="v">72,5 <small>kg</small> × 8</span><span class="key key56 done"><span class="icon">check</span></span></div>
+            <div class="setrow active"><span class="caps" style="color:var(--ink)">S2</span><span class="caps" style="color:var(--ink)">No dial ↑</span><span class="key key56 signal"><span class="icon">check</span></span></div>
+            <div class="row" style="gap:8px;margin:0 0 2px 52px"><span class="led green"></span><span style="font-size:14px;line-height:20px;color:var(--ink-2)">Meta 8 · última vez 70 kg × 8</span></div>
+            <div class="setrow"><span class="caps">S3</span><span class="v" style="color:var(--ink-3)">72,5 <small>kg</small> × 8</span><span class="key key56"><span class="icon">check</span></span></div>
+            <div class="seam" style="margin:10px 0 14px"></div>
+            <div class="row" style="align-items:flex-start;justify-content:space-around">
+              <div class="dialwrap"><div class="dial" data-n="16" data-cur="9" style="--ring:120px;--knob:88px"><div class="dknob"><i></i></div></div>
+                <div class="caps dcap">Fig. 2 · peso · gire ou toque</div></div>
+              <div class="dialwrap"><div class="dial" data-n="12" data-cur="8" style="--ring:96px;--knob:68px;margin-top:12px;margin-bottom:12px"><div class="dknob"><i></i></div></div>
+                <div class="caps dcap">Fig. 3 · reps</div></div>
+            </div>
+            <div class="seam" style="margin:14px 0 12px"></div>
+            <div class="spread"><span class="caps">Descanso</span><span class="num" style="font-size:28px;line-height:32px">1:30</span></div>
+            <div class="resttrack" style="margin-top:8px"><i style="width:62%"></i></div>
+          </div>
+        </div>
+        <!-- the workout screen is outside the tabs: no tab bar -->
+      </div>
+
+    </div>
+    <p class="note" style="margin-top:28px">Mocks are drawn in HTML at 1 px = 1 dp. Done keys are 56 dp; the dials' whole tick ring is the touch area (120 / 96 dp), with a tap-to-type fallback for sweaty thumbs. The rest track ticks every 15 s, has no orange and never flashes. Option: the rest timer as a dial instead of a track.</p>
+  </div>
+</section>
+
+<!-- 08 ICONS -->
+<section id="icons">
+  <div class="container">
+    <div class="caps section-label">08 · Icons</div>
+    <h2 class="section-heading">Printed on objects.</h2>
+    <p class="lede">Material Symbols Rounded at weight 300, outline by default, filled only for the selected tab. Ink by default; an icon takes colour only from the knob it sits on, and even then it stays ink. The coach has no glyph: it is the sphere.</p>
+    <div class="module row" style="flex-wrap:wrap;gap:28px;padding:32px">
+      <span class="stack" style="text-align:center"><span class="icon">today</span><span class="caps">hoje</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">fitness_center</span><span class="caps">treino</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">restaurant</span><span class="caps">comida</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">straighten</span><span class="caps">corpo</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">person</span><span class="caps">perfil</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">timer</span><span class="caps">descanso</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">check_circle</span><span class="caps">feito</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">arrow_upward</span><span class="caps">sobe</span></span>
+      <span class="stack" style="text-align:center"><span class="icon">subdirectory_arrow_right</span><span class="caps">porquê</span></span>
+    </div>
+    <p class="note" style="margin-top:16px">Sizes 16 inline · 20 in keys · 24 nav · 32–40 empty states. Every tappable icon sits in a key or knob of ≥ 48 dp (56 on the workout screen). Never: emoji, flames, trophies, hearts, medical crosses, duotone.</p>
+  </div>
+</section>
+
+<!-- 09 PERSONAS -->
+<section id="personas">
+  <div class="container">
+    <div class="caps section-label">09 · Personas</div>
+    <h2 class="section-heading">Who holds it.</h2>
+    <div class="grid g2">
+      <div class="module persona">
+        <div class="head"><span class="knob s48"><span class="icon">person</span></span><div><h3 style="margin:0">the owner, the owner</h3><div class="caps">Product designer · lifter · 40</div></div></div>
+        <div class="stack">
+          <div><div class="caps">Frustration</div><p class="note">Generic apps that don't know their back, their knee or their plan, and look either like gym-bro culture or a spreadsheet.</p></div>
+          <div class="seam"></div>
+          <div><div class="caps">Aspiration</div><p class="note">Strong and pain-free for the long run, with a tool that tells them what to do today and that they enjoy holding because it is well made.</p></div>
+          <div class="seam"></div>
+          <div><div class="caps">Trusts</div><p class="note">Precision, honesty about why a number changed, things that work offline in the gym.</p></div>
+        </div>
+      </div>
+      <div class="module persona">
+        <div class="head"><span class="knob s48"><span class="icon">build</span></span><div><h3 style="margin:0">The tinkerer</h3><div class="caps">Developer, designer, maker · 25–50</div></div></div>
+        <div class="stack">
+          <div><div class="caps">Frustration</div><p class="note">Paying for apps that don't fit them and that they can't change.</p></div>
+          <div class="seam"></div>
+          <div><div class="caps">Aspiration</div><p class="note">A coach app they own: their database, their Claude key, their rules. Fork it and tune it to their body.</p></div>
+          <div class="seam"></div>
+          <div><div class="caps">Trusts</div><p class="note">Clean, readable code and docs, an honest README, a product that looks crafted, not a template.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 VOICE -->
+<section id="voice">
+  <div class="container">
+    <div class="caps section-label">10 · Voice</div>
+    <h2 class="section-heading">Exact, calm, plain.</h2>
+    <p class="lede">The number first, then the reason in one line. Playfulness lives in the objects and the details, never in a sentence: a sentence is read by someone tired, in pain or mid-set.</p>
+
+    <div class="say">
+      <div class="module stack"><div class="caps">Say</div><p>72,5 kg × 8 · +2,5 kg: bateu 3×8 na última.</p><div class="seam"></div><p>Dor à noite em 2 dias seguidos. Marque o médico esta semana.</p><div class="seam"></div><p>Sem conexão. Tudo fica salvo no telefone.</p></div>
+      <div class="module stack bad"><div class="caps">Not</div><p>Hora de subir a carga! Você está mais forte (+ emoji)</p><div class="seam"></div><p>ALERTA: sintomas graves detectados.</p><div class="seam"></div><p>Erro de sincronização (código 503).</p></div>
+    </div>
+
+    <div class="grid g2" style="margin-top:40px;gap:48px">
+      <div>
+        <h3>Never</h3>
+        <ul class="never-list">
+          <li>Exclamation marks, emoji, puns or jokes in copy</li>
+          <li>Streaks, badges, confetti, flames, "you crushed it"</li>
+          <li>Slang (bora, mano, monstro) or hype words (incrível, revolucionário, AI-powered)</li>
+          <li>Alarm or hospital boilerplate around pain</li>
+          <li>Fake precision: 652,3 kcal from a photo</li>
+          <li>Monospace type, white text on orange, text on red</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Always</h3>
+        <ul class="always-list">
+          <li>Number and unit first, one reason from their own log</li>
+          <li>Say estimativa when it is one (~650 kcal)</li>
+          <li>Acknowledge pain in a few words, then give the next step</li>
+          <li>Offer Desfazer on every automatic change</li>
+          <li>"você", everyday Portuguese; exercise names in English</li>
+          <li>Lowercase forma and nav; caps only in Plex labels</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+document.querySelectorAll('.dial').forEach(d => {
+  const n = +d.dataset.n, cur = +d.dataset.cur, knob = d.querySelector('.dknob');
+  for (let i = 0; i <= n; i++) {
+    const t = document.createElement('span'); const deg = -135 + 270 * i / n;
+    t.className = 'tick' + (i % 4 === 0 ? ' long' : '') + (i === cur ? ' cur' : '');
+    t.style.transform = `rotate(${deg}deg)`; t.innerHTML = '<b></b>'; d.prepend(t);
+    if (i === cur) knob.style.transform = `rotate(${deg}deg)`;
+  }
+});
+const links = [...document.querySelectorAll('.toc-link')];
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+}), { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('main section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>

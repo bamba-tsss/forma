@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>forma · symbol explorations: the f</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500&family=IBM+Plex+Sans+Condensed:wght@500&display=swap');
+:root { --ground:#F2F2F0; --object:#F7F7F5; --well:#E9E9E6; --seam:#DCDCD8; --ink:#141416; --ink-2:#55555A; --signal:#FF5A1F;
+  --shadow-raised: inset 0 1px 0 #FFFFFF, 1px 2px 4px rgba(20,20,22,0.06), 4px 14px 24px -8px rgba(20,20,22,0.12); }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); font-family:'Hanken Grotesk',system-ui,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:56px 32px 96px; }
+.caps { font-family:'IBM Plex Sans Condensed',sans-serif; font-weight:500; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-2); }
+h1 { font-weight:300; font-size:56px; letter-spacing:-0.02em; margin:12px 0 12px; }
+.lede { font-size:19px; line-height:28px; color:var(--ink-2); max-width:62ch; margin:0 0 48px; }
+.opt { background:var(--object); border-radius:20px; box-shadow:var(--shadow-raised); padding:32px; margin-bottom:24px;
+  display:grid; grid-template-columns: 260px 1fr; gap:40px; align-items:center; }
+.opt h2 { font-weight:400; font-size:28px; margin:8px 0 10px; letter-spacing:-0.01em; }
+.opt p { font-size:16px; line-height:24px; color:var(--ink-2); margin:0 0 10px; }
+.hero { width:260px; height:260px; background:var(--ground); border-radius:16px; display:grid; place-items:center; }
+.row { display:flex; align-items:center; gap:28px; flex-wrap:wrap; margin-top:20px; }
+.icon { border-radius:50%; background:var(--ground); display:grid; place-items:center; box-shadow:0 0 0 1px var(--seam), 0 2px 6px rgba(20,20,22,.12); overflow:hidden; }
+.dark { background:#2A2A2E; border-radius:14px; padding:14px; display:flex; gap:14px; align-items:center; }
+.lockup { display:flex; align-items:center; gap:14px; }
+.lockup .wm { font-weight:300; font-size:44px; letter-spacing:-0.01em; line-height:1; }
+.tag { display:inline-block; font-family:'IBM Plex Sans Condensed'; font-weight:500; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+  background:var(--signal); color:var(--ink); padding:3px 8px; border-radius:6px; margin-left:8px; vertical-align:middle; }
+.label { font-size:12px; color:var(--ink-2); margin-top:6px; text-align:center; font-family:'IBM Plex Sans Condensed'; letter-spacing:.06em; text-transform:uppercase; }
+@media (max-width:760px){ .opt{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="g-knob" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FF8A5C"/><stop offset="0.5" stop-color="#FF5A1F"/><stop offset="1" stop-color="#E64A12"/></radialGradient>
+    <radialGradient id="g-plate" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#F7F7F5"/><stop offset="1" stop-color="#E9E9E6"/></radialGradient>
+    <filter id="f-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
+
+    <!-- 1 · RIM F: the hook is the plate's rim, the crossbar runs into the hub -->
+    <symbol id="f1" viewBox="0 0 100 100">
+      <g fill="none" stroke="#141416" stroke-width="11" stroke-linecap="butt">
+        <path d="M33 92 V44 A24 24 0 0 1 69 23.2"/>
+        <path d="M21 44 H57"/>
+      </g>
+      <circle cx="57" cy="44" r="11" fill="url(#g-knob)"/>
+      <rect x="55.9" y="35" width="2.2" height="6.5" rx="1.1" fill="#141416" transform="rotate(30 57 44)"/>
+    </symbol>
+
+    <!-- 2 · BALL F: the knob is the f's ball terminal -->
+    <symbol id="f2" viewBox="0 0 100 100">
+      <g fill="none" stroke="#141416" stroke-width="11">
+        <path d="M40 94 V38 A20 20 0 0 1 72 22"/>
+        <path d="M24 52 H62"/>
+      </g>
+      <circle cx="72" cy="27" r="12" fill="url(#g-knob)"/>
+      <rect x="70.8" y="17" width="2.4" height="7" rx="1.2" fill="#141416" transform="rotate(30 72 27)"/>
+    </symbol>
+
+    <!-- 3 · PLATE F: today's plate, with the f cut through the hub -->
+    <symbol id="f3" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="48" fill="url(#g-plate)" stroke="#DCDCD8" stroke-width="0.8"/>
+      <circle cx="50" cy="50" r="39" fill="#F1F1EF" stroke="#DCDCD8" stroke-width="0.6"/>
+      <g fill="none" stroke="#141416" stroke-width="8">
+        <path d="M46 80 V36 A14 14 0 0 1 67 24"/>
+        <path d="M33 50 H50"/>
+      </g>
+      <circle cx="50" cy="50" r="9" fill="url(#g-knob)"/>
+      <rect x="49.1" y="43" width="1.8" height="4.8" rx="0.9" fill="#141416" transform="rotate(30 50 50)"/>
+    </symbol>
+
+    <!-- 4 · KEY F: half crossbar, the other half is the orange key -->
+    <symbol id="f4" viewBox="0 0 100 100">
+      <g fill="none" stroke="#141416" stroke-width="11">
+        <path d="M38 94 V36 A20 20 0 0 1 72.3 22"/>
+        <path d="M22 54 H38"/>
+      </g>
+      <circle cx="56" cy="54" r="11" fill="url(#g-knob)"/>
+      <rect x="54.9" y="45" width="2.2" height="6.5" rx="1.1" fill="#141416" transform="rotate(30 56 54)"/>
+    </symbol>
+
+    <!-- white-object versions for the icon (ground tile, raised white f, orange knob) -->
+    <symbol id="f1w" viewBox="0 0 100 100">
+      <g fill="none" stroke-linecap="butt">
+        <g stroke="#141416" stroke-width="11" opacity=".16" filter="url(#f-soft)" transform="translate(1.2 2.4)">
+          <path d="M33 92 V44 A24 24 0 0 1 69 23.2"/><path d="M21 44 H57"/></g>
+        <g stroke="#DCDCD8" stroke-width="12.2"><path d="M33 92 V44 A24 24 0 0 1 69 23.2"/><path d="M21 44 H57"/></g>
+        <g stroke="#FAFAF8" stroke-width="11"><path d="M33 92 V44 A24 24 0 0 1 69 23.2"/><path d="M21 44 H57"/></g>
+      </g>
+      <circle cx="57.6" cy="45.2" r="11" fill="#141416" opacity=".2" filter="url(#f-soft)"/>
+      <circle cx="57" cy="44" r="11" fill="url(#g-knob)"/>
+      <rect x="55.9" y="35" width="2.2" height="6.5" rx="1.1" fill="#141416" transform="rotate(30 57 44)"/>
+    </symbol>
+    <symbol id="f2w" viewBox="0 0 100 100">
+      <g fill="none">
+        <g stroke="#141416" stroke-width="11" opacity=".16" filter="url(#f-soft)" transform="translate(1.2 2.4)">
+          <path d="M40 94 V38 A20 20 0 0 1 72 22"/><path d="M24 52 H62"/></g>
+        <g stroke="#DCDCD8" stroke-width="12.2"><path d="M40 94 V38 A20 20 0 0 1 72 22"/><path d="M24 52 H62"/></g>
+        <g stroke="#FAFAF8" stroke-width="11"><path d="M40 94 V38 A20 20 0 0 1 72 22"/><path d="M24 52 H62"/></g>
+      </g>
+      <circle cx="72.6" cy="28.2" r="12" fill="#141416" opacity=".2" filter="url(#f-soft)"/>
+      <circle cx="72" cy="27" r="12" fill="url(#g-knob)"/>
+      <rect x="70.8" y="17" width="2.4" height="7" rx="1.2" fill="#141416" transform="rotate(30 72 27)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <div class="caps">01 · Logo · symbol iteration · 18 Dec</div>
+  <h1>The plate becomes an f.</h1>
+  <p class="lede">Same identity: white ground, ink, one orange knob with its notch at 30°. Only the symbol changes, from a generic plate to a lowercase <b>f</b> built out of the plate's parts. Each option is shown big, as a launcher icon (48 and 72 px in a circle mask), as a favicon (24 and 16 px), and next to the wordmark.</p>
+
+  <!-- OPTION 1 -->
+  <div class="opt">
+    <div class="hero"><svg width="200" height="200"><use href="#f1"/></svg></div>
+    <div>
+      <div class="caps">Option 1 <span class="tag">recommended</span></div>
+      <h2>Rim f</h2>
+      <p>The f's hook is a piece of the plate's rim, drawn round the knob as its centre. The stem drops straight from the rim, the crossbar runs into the hub, and the hook stops at 30°: the same angle as the notch, which points at the end of the letter. The plate is still there; you just see only the part of it that spells f.</p>
+      <div class="row">
+        <div><div class="icon" style="width:72px;height:72px"><svg width="46" height="46"><use href="#f1w"/></svg></div><div class="label">72 · white</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="31" height="31"><use href="#f1w"/></svg></div><div class="label">48 · white</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="31" height="31"><use href="#f1"/></svg></div><div class="label">48 · ink</div></div>
+        <div><svg width="24" height="24"><use href="#f1"/></svg><div class="label">24</div></div>
+        <div><svg width="16" height="16"><use href="#f1"/></svg><div class="label">16</div></div>
+        <div class="lockup"><svg width="58" height="58"><use href="#f1"/></svg><span class="wm">forma</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION 2 -->
+  <div class="opt">
+    <div class="hero"><svg width="200" height="200"><use href="#f2"/></svg></div>
+    <div>
+      <div class="caps">Option 2</div>
+      <h2>Ball f</h2>
+      <p>A classic f with a ball terminal, and the ball is the orange knob. The simplest and most readable of the four: it is plainly a letter. Loses the plate, so the training cue lives only in the knob.</p>
+      <div class="row">
+        <div><div class="icon" style="width:72px;height:72px"><svg width="46" height="46"><use href="#f2w"/></svg></div><div class="label">72 · white</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="31" height="31"><use href="#f2w"/></svg></div><div class="label">48 · white</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="31" height="31"><use href="#f2"/></svg></div><div class="label">48 · ink</div></div>
+        <div><svg width="24" height="24"><use href="#f2"/></svg><div class="label">24</div></div>
+        <div><svg width="16" height="16"><use href="#f2"/></svg><div class="label">16</div></div>
+        <div class="lockup"><svg width="58" height="58"><use href="#f2"/></svg><span class="wm">forma</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION 3 -->
+  <div class="opt">
+    <div class="hero"><svg width="200" height="200"><use href="#f3"/></svg></div>
+    <div>
+      <div class="caps">Option 3</div>
+      <h2>Plate f</h2>
+      <p>Today's plate kept whole, with an f drawn through the hub so the knob becomes the joint of stem and crossbar. The smallest step from what you have, but also the busiest: at 24 px the f and the rim fight.</p>
+      <div class="row">
+        <div><div class="icon" style="width:72px;height:72px"><svg width="62" height="62"><use href="#f3"/></svg></div><div class="label">72</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="41" height="41"><use href="#f3"/></svg></div><div class="label">48</div></div>
+        <div><svg width="24" height="24"><use href="#f3"/></svg><div class="label">24</div></div>
+        <div><svg width="16" height="16"><use href="#f3"/></svg><div class="label">16</div></div>
+        <div class="lockup"><svg width="58" height="58"><use href="#f3"/></svg><span class="wm">forma</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION 4 -->
+  <div class="opt">
+    <div class="hero"><svg width="200" height="200"><use href="#f4"/></svg></div>
+    <div>
+      <div class="caps">Option 4</div>
+      <h2>Key f</h2>
+      <p>The crossbar is cut in half: the left half is ink, the right half is the orange knob, like a key you press. The most minimal; reads as "f" plus a dot, which is close to an <i>f</i> and an <i>o</i> sitting together.</p>
+      <div class="row">
+        <div><div class="icon" style="width:72px;height:72px"><svg width="46" height="46"><use href="#f4"/></svg></div><div class="label">72 · ink</div></div>
+        <div><div class="icon" style="width:48px;height:48px"><svg width="31" height="31"><use href="#f4"/></svg></div><div class="label">48 · ink</div></div>
+        <div><svg width="24" height="24"><use href="#f4"/></svg><div class="label">24</div></div>
+        <div><svg width="16" height="16"><use href="#f4"/></svg><div class="label">16</div></div>
+        <div class="lockup"><svg width="58" height="58"><use href="#f4"/></svg><span class="wm">forma</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

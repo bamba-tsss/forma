@@ -1,0 +1,62 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "forma",
+  "type": "registry:theme",
+  "title": "Forma",
+  "cssVars": {
+    "theme": {
+      "font-sans": "'Hanken Grotesk', system-ui, sans-serif",
+      "font-mono": "'IBM Plex Sans Condensed', 'Hanken Grotesk', sans-serif"
+    },
+    "light": {
+      "background": "oklch(96.06% 0.0026 107.18)",
+      "foreground": "oklch(19.21% 0.0040 285.93)",
+      "card": "oklch(97.56% 0.0026 107.19)",
+      "card-foreground": "oklch(19.21% 0.0040 285.93)",
+      "popover": "oklch(97.56% 0.0026 107.19)",
+      "popover-foreground": "oklch(19.21% 0.0040 285.93)",
+      "primary": "oklch(68.24% 0.2107 37.69)",
+      "primary-foreground": "oklch(19.21% 0.0040 285.93)",
+      "secondary": "oklch(97.56% 0.0026 107.19)",
+      "secondary-foreground": "oklch(19.21% 0.0040 285.93)",
+      "accent": "oklch(93.32% 0.0039 106.94)",
+      "accent-foreground": "oklch(19.21% 0.0040 285.93)",
+      "muted": "oklch(93.32% 0.0039 106.94)",
+      "muted-foreground": "oklch(45.13% 0.0081 285.97)",
+      "destructive": "oklch(19.21% 0.0040 285.93)",
+      "border": "oklch(89.34% 0.0053 106.84)",
+      "input": "oklch(93.32% 0.0039 106.94)",
+      "ring": "oklch(19.21% 0.0040 285.93)",
+      "sidebar": "oklch(97.56% 0.0026 107.19)",
+      "sidebar-foreground": "oklch(45.13% 0.0081 285.97)",
+      "sidebar-primary": "oklch(19.21% 0.0040 285.93)",
+      "sidebar-primary-foreground": "oklch(97.56% 0.0026 107.19)",
+      "sidebar-accent": "oklch(93.32% 0.0039 106.94)",
+      "sidebar-accent-foreground": "oklch(19.21% 0.0040 285.93)",
+      "sidebar-border": "oklch(89.34% 0.0053 106.84)",
+      "sidebar-ring": "oklch(19.21% 0.0040 285.93)",
+      "success": "oklch(59.16% 0.1382 155.16)",
+      "warning": "oklch(56.74% 0.2115 28.79)",
+      "info": "oklch(60.68% 0.1982 259.45)",
+      "chart-1": "oklch(19.21% 0.0040 285.93)",
+      "chart-2": "oklch(84.64% 0.1693 84.90)",
+      "chart-3": "oklch(60.68% 0.1982 259.45)",
+      "chart-4": "oklch(59.16% 0.1382 155.16)",
+      "chart-5": "oklch(51.90% 0.0078 286.00)",
+      "radius": "20px"
+    },
+    "dark": {
+      "background": "oklch(23.67% 0.0076 285.75)",
+      "foreground": "oklch(97.48% 0.0080 286.02)",
+      "card": "oklch(31.07% 0.0071 285.90)",
+      "card-foreground": "oklch(97.48% 0.0080 286.02)",
+      "muted": "oklch(21.03% 0.0059 285.82)",
+      "muted-foreground": "oklch(81.55% 0.0070 286.02)",
+      "border": "oklch(38.85% 0.0084 285.92)",
+      "input": "oklch(21.03% 0.0059 285.82)",
+      "sidebar": "oklch(31.07% 0.0071 285.90)",
+      "sidebar-border": "oklch(38.85% 0.0084 285.92)"
+    }
+  },
+  "description": "White objects on white. Moulded near-white modules, keys and knobs lit from the top-left; colour only as small knobs, keys and LEDs; Hanken Grotesk for the voice, IBM Plex Sans Condensed caps for the instrument."
+}
