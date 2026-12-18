@@ -120,6 +120,15 @@ serves it.
 - Phone update (JS only): `sh scripts/update.sh "what changed"`. Don't call `eas update` by hand: with
   `--environment` it drops `.env.local` and ships a bundle that cannot reach Supabase.
 
+## Docs images (README)
+- Screenshots (`docs/screenshots/`) and brand images (`docs/brand/hero.png`, `social.png` for GitHub's social
+  preview, `palette.png`, rendered from `docs/brand/art.html`) come only from the demo athlete.
+- Rebuild: `npm i --no-save playwright && npx playwright install chromium` once; start the demo preview
+  (`FORMA_DEMO=1 CI=1 npx expo start --web --port 8102`, or the "demo" launch entry); then
+  `node scripts/docs_images.cjs shots` and `node scripts/docs_images.cjs brand`. Refresh the demo's dates first
+  with `python3 -I scripts/build_demo_seed.py` (and restart the preview: `CI=1` doesn't watch files).
+- Logo files in `docs/brand/*.svg` are copies from `.design/branding/forma/identity/logo/`; keep them in step.
+
 ## Web preview vs the phone
 The preview is react-native-web; notifications, the gesture-bar inset, the keyboard and native sound can
 only be checked on a phone.
