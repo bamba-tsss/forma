@@ -142,6 +142,9 @@ export default function WorkoutScreen() {
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [missing, setMissing] = useState(false);
   const [blocks, setBlocks] = useState<Block[]>([]);
+  // The blocks on screen, for `load` to read (a reload must not drop numbers changed on unticked sets).
+  const blocksRef = useRef<Block[]>([]);
+  useEffect(() => { blocksRef.current = blocks; }, [blocks]);
   const [notes, setNotes] = useState<Record<string, ExerciseNote>>({});
   const [cycle, setCycle] = useState<string | null>(null);
   const [prepS, setPrepS] = useState(DEFAULT_PREP_S);
@@ -222,9 +225,21 @@ export default function WorkoutScreen() {
       });
       return { key: item.id, item, exercise, reason: suggestion.reason, flags: suggestion.flags, lastSets: suggestion.lastSets, warm, lines, goals };
     });
-    setBlocks(next);
+    // Coming back (exercise detail, library) rebuilds the unticked sets from the plan: keep the numbers the
+    // user already changed on them (dial, type-in), as long as the plan for that set is the same as before.
+    const edited = (l: Line) => !!l.pre && (l.weight_kg !== l.pre.weight_kg || l.reps !== l.pre.reps || l.duration_s !== l.pre.duration_s);
+    const samePre = (x: Line['pre'], y: Line['pre']) => !!x && !!y && x.weight_kg === y.weight_kg && x.reps === y.reps && x.duration_s === y.duration_s;
+    const keep = (nl: Line, ol: Line | undefined): Line =>
+      !nl.done && ol && !ol.done && edited(ol) && samePre(nl.pre, ol.pre)
+        ? { ...nl, weight_kg: ol.weight_kg, reps: ol.reps, duration_s: ol.duration_s }
+        : nl;
+    const merged = next.map((nb) => {
+      const ob = blocksRef.current.find((o) => o.key === nb.key);
+      return ob ? { ...nb, lines: nb.lines.map((l, i) => keep(l, ob.lines[i])), warm: nb.warm.map((l, i) => keep(l, ob.warm[i])) } : nb;
+    });
+    setBlocks(merged);
     // Keep the set in focus when coming back (exercise detail, library); otherwise the first pending one.
-    setActive((prev) => (prev && lineAt(next, prev) ? prev : firstActive(toSeq(next))));
+    setActive((prev) => (prev && lineAt(merged, prev) ? prev : firstActive(toSeq(merged))));
     setNotes(Object.fromEntries(ns.map((n) => [n.exercise_id, n])));
     follow();
   }, [id]);
@@ -644,7 +659,7 @@ export default function WorkoutScreen() {
     const ex = aBlock.exercise;
     const count = active.warm ? aBlock.warm.length : aBlock.lines.length;
     const pos = `${active.warm ? 'aquecimento' : 'série'} ${active.i + 1} de ${count}`;
-    const big = aLine.duration_s != null ? { number: String(aLine.duration_s), unit: 's', spoken: spokenDuration(aLine.duration_s) }
+    const big = aLine.duration_s != null ? { number: String(aLine.duration_s >= 60 && aLine.duration_s % 60 === 0 ? aLine.duration_s / 60 : aLine.duration_s), unit: aLine.duration_s >= 60 && aLine.duration_s % 60 === 0 ? 'min' : 's', spoken: spokenDuration(aLine.duration_s) }
       : weighted(aBlock, aLine) ? { number: n2(toDisplay(aLine.weight_kg, ex.unit) ?? 0), unit: `${ex.unit} × ${aLine.reps ?? '—'}`, spoken: spokenOf(aBlock, aLine) }
         : { number: `× ${aLine.reps ?? '—'}`, unit: isBodyweight(aBlock) ? 'peso corporal' : 'leve', spoken: spokenOf(aBlock, aLine) };
     const hint = firstAuto ? 'Próximo exercício · a sequência fica em A SEGUIR'

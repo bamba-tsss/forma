@@ -586,8 +586,9 @@ export function Sheet({ visible, onClose, kicker, title, children, host = 'modal
       });
     } else {
       Animated.parallel([
-        Animated.timing(fade, { toValue: 0, duration: motion.fast, useNativeDriver: NATIVE }),
-        Animated.timing(rise, { toValue: 0, duration: still ? 0 : 200, easing: motion.easeOut, useNativeDriver: NATIVE }),
+        // Close is quicker than the open (250 ms), same smooth-out curve (transitions.dev: modal close).
+        Animated.timing(fade, { toValue: 0, duration: motion.fast, easing: motion.smoothOut, useNativeDriver: NATIVE }),
+        Animated.timing(rise, { toValue: 0, duration: still ? 0 : motion.fast, easing: motion.smoothOut, useNativeDriver: NATIVE }),
       ]).start(({ finished }) => { if (finished) setShown(false); });
     }
   }, [visible, shown, still, rise, fade, drag]);
