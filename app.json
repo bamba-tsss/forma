@@ -2,7 +2,7 @@
   "expo": {
     "name": "Forma",
     "slug": "trainer-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -65,7 +65,31 @@
         }
       ],
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/hanken-grotesk/300Light/HankenGrotesk_300Light.ttf",
+            "./node_modules/@expo-google-fonts/hanken-grotesk/400Regular/HankenGrotesk_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/ibm-plex-sans-condensed/500Medium/IBMPlexSansCondensed_500Medium.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "FormaTreino",
+              "label": "Próximo treino",
+              "description": "O próximo treino da rotação, com a tecla para começar",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 10800000
+            }
+          ]
+        }
+      ]
     ],
     "scheme": "forma",
     "backgroundColor": "#F2F2F0",

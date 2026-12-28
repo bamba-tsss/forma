@@ -100,6 +100,16 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
 - App icon, adaptive icons, splash (`expo-splash-screen` in `app.json`) and favicon are the "two-arc f";
   masters and generator in `.design/branding/forma/identity/logo/`.
 
+## Home screen widget (since 1.2.0)
+- `react-native-android-widget`, configured in `app.json` (name `FormaTreino`, fonts, sizes, preview image). It shows the
+  next workout, the running one, or "Treino feito", read from the phone's SQLite with the same queries as Hoje (no network).
+- Words: `src/logic/widget.ts` (tested). Data: `src/widget/state.ts`. Look: `src/widget/FormaWidget.tsx` + `plate.ts` (SVG).
+- `index.ts` is the app entry: it registers the widget's task handler before the router. `refreshWidget()` redraws it when the
+  app comes to the front or goes to the background; Android also asks every 3 h.
+- The hub opens `forma://start?routine=<id>` (`src/app/start.tsx`: opens the running workout or starts that routine).
+- Files with an `.android.tsx` twin must be `.tsx` too: Metro finds `x.ts` before `x.android.tsx` and the widget would be empty.
+- Widget components are plain functions turned into a picture: no hooks, no React Native views, only the library's widgets.
+
 ## Personal data in the web preview
 `assets/data/seed.json` (built by `scripts/build_data.py`) is only used in the local **web** preview:
 `metro.config.js` resolves `@seed` to it only for `platform === 'web'`; Android bundles always get

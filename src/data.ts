@@ -138,6 +138,14 @@ export async function startWorkout(routineId: string): Promise<string> {
   return id;
 }
 
+/** The widget's start key: the running workout if there is one, else a new one of this routine (default: next in the rotation). */
+export async function openOrStartWorkout(routineId?: string): Promise<string | null> {
+  const open = await openWorkout();
+  if (open) return open.id;
+  const r = (await routines()).find((x) => x.id === routineId) ?? (await nextRoutine());
+  return r ? startWorkout(r.id) : null;
+}
+
 export async function finishWorkout(id: string) {
   const w = await one<Workout>('workouts', id);
   if (w) await upsert('workouts', { ...w, ended_at: nowIso() });

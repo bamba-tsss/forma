@@ -17,6 +17,7 @@ import { seedIfEmpty } from '../db';
 import { refreshNotifications, useNotificationTaps } from '../notify';
 import { syncConfigured, syncNow } from '../sync';
 import { c, f } from '../ui/theme';
+import { refreshWidget } from '../widget/refresh';
 
 // A deep link or a page reload still opens on top of the tabs, so Back always has somewhere to go.
 export const unstable_settings = { anchor: '(tabs)' };
@@ -31,6 +32,7 @@ async function onForeground() {
   if (syncConfigured) await syncNow().catch(() => {});
   await applyDueProposals().catch(() => {});
   await refreshNotifications();
+  await refreshWidget();
 }
 
 function NotificationTaps() {
@@ -68,6 +70,7 @@ export default function RootLayout() {
     onForeground();
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') onForeground();
+      else if (st === 'background') refreshWidget(); // the home screen comes next: show what just changed
     });
     return () => sub.remove();
   }, [ready]);
@@ -98,6 +101,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="start" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="workout/[id]" options={{ title: 'Treino' }} />
         <Stack.Screen name="exercises" options={{ title: 'Exercícios' }} />
         <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
