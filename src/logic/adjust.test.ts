@@ -102,7 +102,7 @@ test('the override ends once the exercise is done again, or when the routine is 
 });
 
 test('the coach function runs the same logic files as the app', () => {
-  for (const f of ['types.ts', 'units.ts', 'progression.ts', 'adjust.ts']) {
+  for (const f of ['types.ts', 'units.ts', 'progression.ts', 'adjust.ts', 'pantry.ts']) {
     assert.equal(readFileSync(`supabase/functions/coach/logic/${f}`, 'utf8'), readFileSync(`src/logic/${f}`, 'utf8'), `${f}: run sh scripts/sync_logic.sh`);
   }
 });

@@ -17,7 +17,7 @@ const env = Object.fromEntries(
 );
 const { EXPO_PUBLIC_SUPABASE_URL: url, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = env;
 if (!url || !key) { console.error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local'); process.exit(1); }
-const TABLES = ['exercises', 'routines', 'routine_items', 'blocks', 'workouts', 'sets', 'exercise_notes', 'measurements', 'coach_messages', 'meals', 'back_checks'];
+const TABLES = ['exercises', 'routines', 'routine_items', 'blocks', 'workouts', 'sets', 'exercise_notes', 'measurements', 'coach_messages', 'meals', 'back_checks', 'pantry_items'];
 
 function ask(question, hidden = false) {
   return new Promise((resolve) => {

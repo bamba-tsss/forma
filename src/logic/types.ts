@@ -197,3 +197,20 @@ export type BlockProposal = {
   updated_at: string;
   deleted?: number;
 };
+
+/** One product bought at the supermarket (read from a receipt). Values per 100 g/ml are estimates. */
+export type PantryItem = {
+  id: string;
+  name: string; // pt-BR
+  receipt_text: string; // as printed
+  amount: string; // "716 g", "2 × 500 g", "10 ovos"
+  kcal_100: number | null;
+  protein_100: number | null;
+  carbs_100: number | null;
+  fat_100: number | null;
+  left_pct: number; // 0–100, 0 = finished
+  bought_on: string; // YYYY-MM-DD
+  created_at: string;
+  updated_at: string;
+  deleted?: number;
+};

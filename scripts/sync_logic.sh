@@ -6,5 +6,5 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p supabase/functions/coach/logic
-for f in types units progression adjust; do cp "src/logic/$f.ts" "supabase/functions/coach/logic/$f.ts"; done
+for f in types units progression adjust pantry; do cp "src/logic/$f.ts" "supabase/functions/coach/logic/$f.ts"; done
 echo "Copied to supabase/functions/coach/logic"

@@ -43,7 +43,8 @@ Brazilian Portuguese, exercise names stay in English, and everything works offli
 - **Treino**: the current block and its cycles, next-block proposals you approve in the app, your
   routines, and an exercise library of 870+ exercises with pictures from
   [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain).
-- **Comida (Food)**: meals by text or photo, estimated by the coach; protein and calorie bars; rest and
+- **Comida (Food)**: meals by text or photo, estimated by the coach; a pantry filled from supermarket
+  receipts; protein and calorie bars; rest and
   training-day targets; "the week is the unit" (a big day is paid back over the next days).
 - **Corpo (Body)**: weight, waist and chest trends, back-check history.
 - **Coach**: the round button beside the tab bar. Chat with Claude, which sees your workouts, food,

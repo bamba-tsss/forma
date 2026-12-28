@@ -39,18 +39,21 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
 - Online schema: `supabase/migrations/`. RLS: each row belongs to `auth.uid()`. One user, created in the
   Supabase dashboard; no sign-up in the app (turn sign-ups off in Supabase Auth).
 - **Coach:** Edge Function `supabase/functions/coach` (Deno) calls Claude with the user's session, so it
-  only sees their rows. Actions: `chat`, `workout`, `meal`, `weekly`, `block`. App side: `src/coach.ts`.
+  only sees their rows. Actions: `chat`, `workout`, `meal`, `receipt`, `weekly`, `block`. App side: `src/coach.ts`.
 - **Coach brain:** `scripts/build_brain.py` copies a folder of Markdown notes (`CLAUDE.md`, `nutrition.md`,
   latest `plans/YYYY-MM.md`) into `brain.ts` (git-ignored). Rebuild and redeploy after changing them.
   Deploy sends `index.ts`, `brain.ts` and `logic/*.ts` (the deploy replaces all files), `verify_jwt: false`
   (the function checks the user itself).
-- **Shared logic:** the function runs copies of `src/logic/{types,units,progression,adjust}.ts`
+- **Shared logic:** the function runs copies of `src/logic/{types,units,progression,adjust,pantry}.ts`
   (`sh scripts/sync_logic.sh`; `npm test` fails when they differ).
 - **Post-workout:** Claude returns a comment plus one decision per exercise; `src/logic/adjust.ts` applies
   guard rails and writes the "Na próxima vez" lines, so text and pre-filled numbers come from the same
   data. Never let the model write next-session numbers itself. Changes go to `coach_changes`.
 - **Food:** `dayPlan` / `weekSummary` in `src/logic/food.ts` ("the week is the unit"): rest and training-day
   targets from Settings, a big day is paid back over the next days, low protein adds some the next day.
+- **Pantry:** a receipt photo (Comida → Despensa, `src/app/pantry.tsx`) becomes `pantry_items` rows (values per 100 g,
+  estimated by Claude; the photo is not stored). Meals use those values and lower `left_pct` on their first estimate only;
+  chat suggests food from the list. Rules in `src/logic/pantry.ts`: a meal can only lower a level, the same receipt twice adds nothing.
 - **Back check:** table `back_checks`, card `src/ui/BackCheckCard.tsx`, red flags in `src/logic/back.ts`.
 - **Blocks run on cycles** (full rotations of the routines), not calendar weeks (`blockStatus`, `blockState`).
 - Ship order when a change spans them: migration → phone update → function.

@@ -8,6 +8,8 @@
 //   { action: "workout", workout_id }                     → post-workout comment + what changes next time
 //       (coach_changes rows: weights the coach set itself, and notes for the coach on the computer)
 //   { action: "meal", meal_id, photo_base64?, targets }   → kcal/protein estimate for one meal
+//       (with pantry: true it also returns the pantry rows the meal used up a bit)
+//   { action: "receipt", photo_base64 }                  → supermarket receipt → pantry_items rows
 //   { action: "weekly", week }                            → Sunday weekly check (week = that Sunday)
 //   { action: "block", feedback? }                        → next training block proposal (block_proposals row)
 import Anthropic from 'npm:@anthropic-ai/sdk';
@@ -15,8 +17,9 @@ import { withSupabase } from 'npm:@supabase/server';
 import { BRAIN } from './brain.ts';
 // Copies of src/logic (scripts/sync_logic.sh): the same rule the phone uses to pre-fill a session.
 import { maxAllowedKg, renderLines, resolve, topWeight, type AdjustContext, type Decision, type Outcome } from './logic/adjust.ts';
+import { applyUse, inStock, notYetSaved, PANTRY_DAYS, pantryNote } from './logic/pantry.ts';
 import { blockStatus, suggest } from './logic/progression.ts';
-import type { ExerciseHistory } from './logic/types.ts';
+import type { ExerciseHistory, PantryItem } from './logic/types.ts';
 
 const MODEL = 'claude-opus-5-5';
 const anthropic = new Anthropic(); // ANTHROPIC_API_KEY
@@ -36,6 +39,7 @@ You are the coach described in the rules below, now built into the athlete's And
 - The athlete reads you on the phone, often in the gym: short, direct, plain text. No headings, no tables, at most a few short bullet lines. Weights always as "X kg × Y reps" (lb for machines whose unit is lb).
 - Machines marked (lb) are logged in kg in the data but shown in lb in the app; talk about them in lb.
 - Food targets: the app applies the "week is the unit" rule itself: today's targets in the snapshot are already set for the kind of day (a rest-day and a training-day kcal target, the training-day extra as carbs around the session; one protein target every day) and adjusted for the last days (a big day is paid back a little per day, never below the floor; low protein adds a little). Use those numbers and the week so far for meal comments and "what do I eat now?"; they win over older numbers in the nutrition notes. Don't moralise a big day: the number, the plan for the next days, done.
+- Food at home: when the snapshot has a "Food at home" list (from supermarket receipts), build food suggestions from it first, fresh food bought longest ago before the rest, with amounts in grams or units that fit today's targets. It is approximate and staples (oil, spices, rice) may be missing: don't claim something is there for sure, and treat fresh food older than its usual shelf life as probably gone.
 - You are a coach, not a doctor: refer out for medical issues.`;
 
 type Sb = any;
@@ -53,6 +57,11 @@ async function rows(q: any) {
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+/** Pantry rows bought in the last months, finished ones too. */
+async function pantryRows(sb: Sb, day: string): Promise<PantryItem[]> {
+  return rows(sb.from('pantry_items').select('*').eq('deleted', false).gte('bought_on', daysBefore(day, PANTRY_DAYS)).order('bought_on'));
 }
 
 /** Compact text picture of the last weeks: what the coach needs to answer. */
@@ -213,8 +222,10 @@ async function chat(sb: Sb, now: string, targets: any, food?: string) {
   }));
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('No new message to answer');
+  const today = now.slice(0, 10);
+  const [snap, home] = await Promise.all([snapshot(sb, today, targets, food), pantryRows(sb, today)]);
   const text = await ask({
-    system: system(await snapshot(sb, now.slice(0, 10), targets, food)),
+    system: system([snap, pantryNote(home, today)].filter(Boolean).join('\n\n')),
     output_config: { effort: 'medium' },
     messages: msgs,
   });
@@ -499,13 +510,26 @@ ${list}`;
 const MEAL_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'note'],
+  required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'note', 'pantry_used'],
   properties: {
     kcal: { type: 'number' },
     protein_g: { type: 'number' },
     carbs_g: { type: 'number' },
     fat_g: { type: 'number' },
     note: { type: 'string', description: 'One short line for the athlete: a coaching remark on this meal for their goals (or what you assumed about portions).' },
+    pantry_used: {
+      type: 'array',
+      description: 'Items of the "Food at home" list this meal used, with what is left after it. Empty when there is no list, the meal was eaten out, or nothing matches.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'left_pct'],
+        properties: {
+          id: { type: 'string' },
+          left_pct: { type: 'integer', description: '0–100, % of the bought amount left after this meal. 0 = finished' },
+        },
+      },
+    },
   },
 };
 
@@ -521,11 +545,13 @@ async function meal(sb: Sb, uid: string, now: string, mealId: string, photo: str
   }
   const today = await rows(sb.from('meals').select('eaten_at,text,kcal,protein_g').eq('deleted', false).eq('date', m.date).neq('id', mealId).order('eaten_at'));
   const sofar = today.map((x: any) => `- ${x.eaten_at.slice(11, 16)} ${x.text || '(photo)'}: ${x.kcal ?? '?'} kcal, ${x.protein_g ?? '?'} g P`).join('\n') || '(nothing else logged yet)';
+  const home = inStock(await pantryRows(sb, m.date), m.date);
+  const homeText = pantryNote(home, m.date, true);
   const content: any[] = [];
   if (photo) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } });
   content.push({
     type: 'text',
-    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for a 191 cm man when sizes aren't given. Round kcal to 10 and grams to 1.`,
+    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for a 191 cm man when sizes aren't given. Round kcal to 10 and grams to 1.${homeText ? `\n\n${homeText}\nWhen the meal clearly uses one of these products, use its values per 100 g instead of a generic food, and list it in pantry_used. If your note suggests what to eat next, pick from this list.` : ''}`,
   });
   const res: any = await anthropic.beta.messages.create({
     model: MODEL,
@@ -544,7 +570,86 @@ async function meal(sb: Sb, uid: string, now: string, mealId: string, photo: str
     coach_note: est.note, status: 'estimated', photo_path: photoPath, updated_at: now,
   }).eq('id', mealId).select().single();
   if (error) throw new Error(error.message);
-  return data;
+  // Only the first estimate takes food out of the pantry, so "estimate again" never counts a meal twice.
+  const used: PantryItem[] = [];
+  if (m.status === 'new') {
+    for (const u of applyUse(home, est.pantry_used ?? [])) {
+      const r = await sb.from('pantry_items').update({ left_pct: u.left_pct, updated_at: now }).eq('id', u.id).select().single();
+      if (r.error) console.error('pantry', r.error.message); // the estimate itself is saved: don't fail it
+      else used.push(r.data);
+    }
+  }
+  return { meals: [data], pantry_items: used };
+}
+
+const RECEIPT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bought_on', 'items'],
+  properties: {
+    bought_on: { ...nullable('string'), description: 'Date printed on the receipt, YYYY-MM-DD; null if not readable' },
+    items: {
+      type: 'array',
+      description: 'Food and drink only. Empty if the photo is not a receipt.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['receipt_text', 'name', 'amount', 'kcal_100', 'protein_100', 'carbs_100', 'fat_100', 'replaces'],
+        properties: {
+          receipt_text: { type: 'string', description: 'The product line exactly as printed, without price' },
+          name: { type: 'string', description: 'Short product name in pt-BR, keeping what matters for nutrition (fat %, "em água", "high protein")' },
+          amount: { type: 'string', description: 'Total bought, e.g. "716 g", "2 × 500 g", "10 ovos". Start with "~" when the size is not printed and you assumed the usual pack' },
+          kcal_100: { type: 'number', description: 'per 100 g (100 ml for drinks), as sold' },
+          protein_100: { type: 'number' },
+          carbs_100: { type: 'number' },
+          fat_100: { type: 'number' },
+          replaces: { ...nullable('string'), description: 'id of an item already at home that this purchase replaces (same product, the old one is probably used up), else null' },
+        },
+      },
+    },
+  },
+};
+
+/** Supermarket receipt → pantry rows. The photo is read and thrown away, never stored. */
+async function receipt(sb: Sb, now: string, photo: string) {
+  const today = now.slice(0, 10);
+  const saved = await pantryRows(sb, today);
+  const res: any = await anthropic.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: RECEIPT_SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } },
+        {
+          type: 'text',
+          text: `Read this supermarket receipt (today is ${today}) and list the food and drink bought, for a food log.
+- Leave out deposits (e.g. "Pfand"), bags, household goods, discounts and totals.
+- One entry per product; add up repeated lines and multiplied quantities ("1,29 x 2" = 2 packs). Weighed goods: use the printed weight.
+- Values per 100 g: your best knowledge of that shop's own product, else the typical product. Raw weight for meat and vegetables, drained weight for canned fish.
+${pantryNote(saved, today, true) || '(nothing at home on the list yet)'}`,
+        },
+      ],
+    }],
+  } as any);
+  const text = res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+  if (res.stop_reason !== 'end_turn' || !text) throw new Error('Não consegui ler essa nota. Tente outra foto.');
+  const read = JSON.parse(text);
+  if (!read.items.length) throw new Error('Não achei comida nessa foto. Fotografe a nota inteira, de perto e com luz.');
+  const boughtOn = /^\d{4}-\d\d-\d\d$/.test(read.bought_on ?? '') && !Number.isNaN(Date.parse(read.bought_on)) && read.bought_on <= today ? read.bought_on : today;
+  const fresh = notYetSaved(read.items as any[], boughtOn, saved);
+  if (!fresh.length) return [];
+  const added = await rows(sb.from('pantry_items').insert(fresh.map((i) => ({
+    id: newId(), name: i.name, receipt_text: i.receipt_text, amount: i.amount,
+    kcal_100: i.kcal_100, protein_100: i.protein_100, carbs_100: i.carbs_100, fat_100: i.fat_100,
+    left_pct: 100, bought_on: boughtOn, created_at: now, updated_at: now,
+  }))).select());
+  const oldIds = fresh.map((i) => i.replaces).filter((id) => saved.some((s) => s.id === id));
+  const old = oldIds.length ? await rows(sb.from('pantry_items').update({ deleted: true, updated_at: now }).in('id', oldIds).select()) : [];
+  return [...added, ...old];
 }
 
 const handler = withSupabase({ auth: 'user' }, async (req: Request, ctx: any) => {
@@ -566,7 +671,12 @@ const handler = withSupabase({ auth: 'user' }, async (req: Request, ctx: any) =>
       result = await block(sb, now, body.targets, typeof body.feedback === 'string' ? body.feedback.slice(0, 2000) : undefined, food);
     } else if (body.action === 'meal') {
       const uid = ctx.userClaims?.sub ?? (await sb.auth.getUser()).data.user?.id;
-      result = { meals: [await meal(sb, uid, now, String(body.meal_id), body.photo_base64, body.targets, food)] };
+      const out = await meal(sb, uid, now, String(body.meal_id), body.photo_base64, body.targets, food);
+      // App versions without the pantry table can't save these rows: only send them when asked.
+      result = body.pantry ? out : { meals: out.meals };
+    } else if (body.action === 'receipt') {
+      if (typeof body.photo_base64 !== 'string' || !body.photo_base64) throw new Error('Missing photo');
+      result = { pantry_items: await receipt(sb, now, body.photo_base64) };
     } else {
       return Response.json({ error: 'Unknown action' }, { status: 400, headers: CORS });
     }

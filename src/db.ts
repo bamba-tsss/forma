@@ -22,6 +22,7 @@ export const TABLES = {
   back_checks: { cols: ['date', 'pain', 'stiffness_min', 'night_pain', 'note'], json: [], bool: ['night_pain'] },
   block_proposals: { cols: ['name', 'start_date', 'weeks', 'deload_weeks', 'summary', 'plan', 'status', 'created_at'], json: ['deload_weeks', 'plan'] },
   coach_changes: { cols: ['workout_id', 'routine_item_id', 'exercise_id', 'kind', 'from_kg', 'to_kg', 'text', 'status', 'created_at'], json: [] },
+  pantry_items: { cols: ['name', 'receipt_text', 'amount', 'kcal_100', 'protein_100', 'carbs_100', 'fat_100', 'left_pct', 'bought_on', 'created_at'], json: [] },
 } as const;
 
 export type TableName = keyof typeof TABLES;

@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
-import { addMeal, editMeal, estimateMeal, foodPlan, mealPhoto, mealsOn, pickPhoto, recentMeals } from '../../coach';
+import { addMeal, editMeal, estimateMeal, foodPlan, mealPhoto, mealsOn, pantry, pickPhoto, recentMeals } from '../../coach';
 import { softDelete, todayIso } from '../../db';
 import { DEFAULT_TARGETS, favourites, thousands, totals, verdict, weekLine, type DayPlan, type Targets, type Week } from '../../logic/food';
 import type { Meal } from '../../logic/types';
@@ -11,7 +11,7 @@ import { DayTypeRow } from '../../ui/DayTypeRow';
 import { longDate } from '../../ui/dates';
 import { Icon } from '../../ui/Icon';
 import { plain } from '../../ui/Markdown';
-import { ConfirmKey, Field, Key, Knob, Led, Meter, Module, ModuleHeader, NumberField, ScreenHeader, Seam } from '../../ui/kit';
+import { ConfirmKey, Field, Key, Knob, Led, Meter, Module, ModuleHeader, NumberField, ScreenHeader, Seam, StatusModule, StatusRow } from '../../ui/kit';
 import { c, depth, r, space, type } from '../../ui/theme';
 import { useTabBarSpace } from '../../ui/tabBar';
 
@@ -129,6 +129,7 @@ export default function Food() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [favs, setFavs] = useState<Meal[]>([]);
   const [food, setFood] = useState<{ plan: DayPlan; week: Week; workoutToday: boolean } | null>(null);
+  const [stock, setStock] = useState(0);
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -136,10 +137,11 @@ export default function Food() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [ms, recent, fp] = await Promise.all([mealsOn(date), recentMeals(), foodPlan(date)]);
+    const [ms, recent, fp, home] = await Promise.all([mealsOn(date), recentMeals(), foodPlan(date), pantry()]);
     setMeals(ms);
     setFavs(favourites(recent));
     setFood(fp);
+    setStock(home.left.length);
   }, [date]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -282,6 +284,17 @@ export default function Food() {
             </>
           ) : null}
         </Module>
+
+        <StatusModule>
+          <StatusRow
+            lead={<Icon name="kitchen" size={24} color={c.ink2} />}
+            line={stock ? 'Despensa' : 'Despensa: fotografe a nota do mercado'}
+            lines={2}
+            readout={stock ? `${stock} ${stock > 1 ? 'itens' : 'item'}` : undefined}
+            a11y={stock ? `Despensa, ${stock} ${stock > 1 ? 'itens' : 'item'}` : 'Despensa vazia, fotografe a nota do mercado'}
+            onPress={() => router.push('/pantry')}
+          />
+        </StatusModule>
 
         {meals.length ? (
           <Module>

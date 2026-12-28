@@ -85,6 +85,16 @@ def round_to(x, step):
     return round(round(x / step) * step, 2) if step else x
 
 
+# name, amount, kcal / protein / carbs / fat per 100 g, % left
+PANTRY = [
+    ("Peito de frango", "1 kg", 106, 23, 0, 1.5, 60),
+    ("Iogurte skyr natural", "2 × 500 g", 62, 11, 4, 0.2, 100),
+    ("Ovos", "10 ovos", 137, 12, 1, 9.5, 20),
+    ("Aveia em flocos", "500 g", 370, 13.5, 59, 7, 80),
+    ("Brócolis", "500 g", 34, 3, 3, 0.4, 0),
+]
+
+
 def build(today):
     rnd = random.Random(7)
     stamp = ts(today - timedelta(days=43), 12)
@@ -168,6 +178,11 @@ def build(today):
                           "fat_g": round(kcal * 0.28 / 9), "coach_note": "Boa base de proteína para o dia.",
                           "status": "estimated", "updated_at": ts(d, hh, mm)})
 
+    bought = today - timedelta(days=2)
+    pantry = [{"id": uid("pantry", i), "name": n, "receipt_text": n, "amount": a, "kcal_100": k, "protein_100": p, "carbs_100": ch,
+               "fat_100": f, "left_pct": left, "bought_on": bought.isoformat(), "created_at": ts(bought, 18, 0), "updated_at": ts(bought, 18, 0)}
+              for i, (n, a, k, p, ch, f, left) in enumerate(PANTRY)]
+
     last = days[-1]
     msgs = [
         ("assistant", "workout", f"Sessão sólida. **{ROUTINES[(len(days) - 1) % 4][0]}** fechou todas as séries na meta.\n\n"
@@ -185,7 +200,7 @@ def build(today):
              "weeks": 5, "deload_weeks": [5], "updated_at": stamp}
     return {"version": 1, "exercises": exercises, "routines": routines, "routine_items": items, "blocks": [block],
             "workouts": workouts, "sets": sets, "exercise_notes": notes, "measurements": measurements,
-            "coach_messages": coach, "meals": meals, "back_checks": back}
+            "coach_messages": coach, "meals": meals, "back_checks": back, "pantry_items": pantry}
 
 
 if __name__ == "__main__":

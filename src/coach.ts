@@ -2,7 +2,8 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { all, kvGet, kvSet, newId, nowIso, todayIso, upsert, type TableName } from './db';
 import { addDays, dayPlan, foodNote, readGoals, totals, weekSummary, type Day, type DayPlan, type Goals, type Week } from './logic/food';
-import type { BlockProposal, CoachMessage, Meal } from './logic/types';
+import { inStock, PANTRY_DAYS } from './logic/pantry';
+import type { BlockProposal, CoachMessage, Meal, PantryItem } from './logic/types';
 import { supabase, syncNow } from './sync';
 
 /** The in-app coach: a Supabase function that calls Claude (supabase/functions/coach). Needs internet. */
@@ -139,8 +140,8 @@ export async function mealPhoto(mealId: string): Promise<string | null> {
   return kvGet(photoKey(mealId));
 }
 
-/** Take or pick a photo, shrunk to ~1024 px JPEG (small upload, enough for Claude). */
-export async function pickPhoto(source: 'camera' | 'library'): Promise<string | null> {
+/** Take or pick a photo, shrunk to a JPEG of `side` px (1024 is enough for a plate; receipts need more to be readable). */
+export async function pickPhoto(source: 'camera' | 'library', side = 1024): Promise<string | null> {
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) throw new Error('A permissão da câmera está desligada. Ative em Configurações do Android → Apps → Coach.');
@@ -150,7 +151,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
   const wide = (a.width ?? 0) >= (a.height ?? 0);
-  const out = await manipulateAsync(a.uri, [{ resize: wide ? { width: 1024 } : { height: 1024 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
+  const out = await manipulateAsync(a.uri, [{ resize: wide ? { width: side } : { height: side } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
   return out.base64 ?? null;
 }
 
@@ -170,12 +171,31 @@ export async function addMeal(m: { date: string; text: string; photo?: string | 
 export async function estimateMeal(mealId: string): Promise<Meal> {
   const photo = await mealPhoto(mealId);
   const meal = (await all<Meal>('meals', 'id = ?', [mealId]))[0];
-  const out = await call({ action: 'meal', meal_id: mealId, photo_base64: photo ?? undefined }, meal?.date);
+  const out = await call({ action: 'meal', meal_id: mealId, photo_base64: photo ?? undefined, pantry: true }, meal?.date);
   return out.meals[0];
 }
 
 export async function editMeal(meal: Meal, patch: Partial<Meal>) {
   await upsert('meals', { ...meal, ...patch, status: 'edited' });
+}
+
+// ---- pantry (what the supermarket receipts say is at home) ----
+
+/** Recent purchases, newest first: what is left, and what is finished (to bring back after a wrong guess). */
+export async function pantry(): Promise<{ left: PantryItem[]; out: PantryItem[] }> {
+  const today = todayIso();
+  const rows = await all<PantryItem>('pantry_items', 'deleted = 0 AND bought_on >= ?', [addDays(today, -PANTRY_DAYS)], 'ORDER BY bought_on DESC, name');
+  return { left: inStock(rows, today), out: rows.filter((i) => i.left_pct <= 0) };
+}
+
+/** Send a receipt photo to the coach. Returns how many products were added (0 = this receipt was already in). */
+export async function readReceipt(photo: string): Promise<number> {
+  const out = await call({ action: 'receipt', photo_base64: photo });
+  return (out.pantry_items ?? []).filter((i) => !i.deleted).length;
+}
+
+export async function setPantryLeft(item: PantryItem, left_pct: number) {
+  await upsert('pantry_items', { ...item, left_pct });
 }
 
 // ---- stage 3: weekly check and block proposals ----

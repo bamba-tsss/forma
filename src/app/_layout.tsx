@@ -106,6 +106,7 @@ export default function RootLayout() {
         <Stack.Screen name="exercises" options={{ title: 'Exercícios' }} />
         <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
         <Stack.Screen name="routine/[id]" options={{ title: 'Rotina' }} />
+        <Stack.Screen name="pantry" options={{ title: 'Despensa' }} />
         <Stack.Screen name="block/[id]" options={{ title: 'Próximo bloco' }} />
       </Stack>
       <NotificationTaps />
