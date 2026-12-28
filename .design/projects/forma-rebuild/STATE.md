@@ -23,7 +23,7 @@
 
 | Field | Value |
 |-------|-------|
-| Branch | forma-rebuild (uncommitted) |
+| Branch | main (forma-rebuild merged 2026-12-18, branch deleted 2026-12-28) |
 | PR | — |
 | Issue | — |
 
@@ -78,6 +78,7 @@
 
 ## Notes
 <!-- Session notes, observations, blockers -->
+- 2026-12-28 home screen widget (app 1.2.0, new APK): the Hoje plate as an Android widget, one slot per exercise, hub = start / continue key, green check when done; small, wide and tall (with the exercise list) layouts. Files in `src/widget/`, words in `src/logic/widget.ts`. The owner tested it on the phone and approved it; merged to main.
 - 2026-12-18 after the build (owner's feedback on the preview): tab bar has no background, pill + coach button float over the content (like Android WhatsApp); the coach sphere fills its whole round button (orange ring when selected); the selected tab is signal orange (owner's choice, a second orange on most screens). Tab screens pad with useTabBarSpace().
 - 2026-12-18 motion (transitions.dev): success check on the done key (fade, turn from 80°, rise, left-to-right reveal; no blur, no bounce) and SubtleNumber rolling digits on both rest readouts. `transitions refine`: Sheet close (kit.tsx) now motion.fast + smoothOut (fixed 18 Dec). Left as is: done key presses to 0.97 and coach button to 0.96 vs 0.98 elsewhere.
 - 2026-12-18 logo: the two-arc f is the logo (plate stays the Hoje hero). expo-splash-screen added so the launch screen shows it. expo-asset + expo-font added, Expo packages updated (expo-doctor 20/20), router `initialRouteName` → `anchor`.

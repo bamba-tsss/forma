@@ -98,8 +98,9 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   `SwapText`, `ThinkingStates`, `SubtleNumber` (rest-timer digits), the success check on the done key
   (`SetModule.tsx`). Haptics: `tick('select'|'press'|'done')` (expo-haptics, guarded). Respect
   `useReduceMotion()`. Soft press = scale 0.98.
-- Native modules (gesture-handler, reanimated, worklets, expo-haptics, @expo/ui, expo-splash-screen) mean
-  1.1.0 ships as an APK; `runtimeVersion` follows the app version, so updates never reach an older APK.
+- Native modules (gesture-handler, reanimated, worklets, expo-haptics, @expo/ui, expo-splash-screen since 1.1.0;
+  react-native-android-widget since 1.2.0) ship only in an APK. `runtimeVersion` follows the app version, so updates
+  never reach an older APK: adding a native module means a version bump and a new APK.
 - App icon, adaptive icons, splash (`expo-splash-screen` in `app.json`) and favicon are the "two-arc f";
   masters and generator in `.design/branding/forma/identity/logo/`.
 
@@ -111,6 +112,8 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   app comes to the front or goes to the background; Android also asks every 3 h.
 - The hub opens `forma://start?routine=<id>` (`src/app/start.tsx`: opens the running workout or starts that routine).
 - Files with an `.android.tsx` twin must be `.tsx` too: Metro finds `x.ts` before `x.android.tsx` and the widget would be empty.
+- Changes to the widget's words or look are JS (phone update); its `app.json` settings (name, sizes, fonts, preview
+  image) are native (new APK). The web preview has no widget: check it on a phone.
 - Widget components are plain functions turned into a picture: no hooks, no React Native views, only the library's widgets.
 
 ## Personal data in the web preview
@@ -143,5 +146,5 @@ serves it.
 - Logo files in `docs/brand/*.svg` are copies from `.design/branding/forma/identity/logo/`; keep them in step.
 
 ## Web preview vs the phone
-The preview is react-native-web; notifications, the gesture-bar inset, the keyboard and native sound can
-only be checked on a phone.
+The preview is react-native-web; notifications, the home screen widget, the gesture-bar inset, the keyboard and
+native sound can only be checked on a phone.

@@ -47,6 +47,9 @@ Brazilian Portuguese, exercise names stay in English, and everything works offli
   receipts; protein and calorie bars; rest and
   training-day targets; "the week is the unit" (a big day is paid back over the next days).
 - **Corpo (Body)**: weight, waist and chest trends, back-check history.
+- **Home screen widget**: the next workout, the one in progress (one slot of the plate per exercise)
+  or "Treino feito", with a key that starts or continues it. Resizable; reads the phone's own
+  database, so it works offline.
 - **Coach**: the round button beside the tab bar. Chat with Claude, which sees your workouts, food,
   measurements and back checks; a Sunday weekly check.
 - **Perfil**: settings, sign-in and targets, opened from the person key at the top right.
@@ -99,8 +102,8 @@ Recolour the `signal` token and the start key and the logo knob change together.
 ## Stack
 Expo SDK 58 (React Native, expo-router, expo-sqlite), Supabase (Postgres with row-level security,
 Auth, Storage, an Edge Function for the coach), Claude via the Anthropic API. The dials and haptics
-use react-native-gesture-handler, Reanimated and expo-haptics, so the app needs a native build
-(APK), not Expo Go.
+use react-native-gesture-handler, Reanimated and expo-haptics, and the home screen widget uses
+react-native-android-widget, so the app needs a native build (APK), not Expo Go.
 
 ## Try it in the browser
 ```bash

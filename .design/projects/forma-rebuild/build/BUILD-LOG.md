@@ -449,3 +449,10 @@ npm test 59 pass; expo lint on both files clean; typecheck clean for both files 
 - Launch screen uses the two-arc f (`expo-splash-screen` in `app.json`); `expo-asset`, `expo-font` added; `npx expo install --fix`; router `anchor`.
 - `.easignore` keeps personal files out of EAS uploads. APK 1.1.0 build 3df5ed1c started.
 - Checks: npm test 59/59, typecheck clean, lint 0 errors, expo-doctor 20/20.
+
+---
+
+## Home screen widget (28 Dec, app 1.2.0)
+- `react-native-android-widget`: `src/widget/` (look, data, refresh, task handler), `src/logic/widget.ts` (words, tested), `index.ts` as app entry, `src/app/start.tsx` for the hub's deep link.
+- Native code: shipped as a new APK (build 49ce0453, same keystore), not as an update. The owner tested it on the phone; merged to main (5db06c4).
+- Checks: npm test 64/64, typecheck clean, lint 0 errors, Android bundle contains the widget. expo-doctor: one warning (8 Expo packages one patch behind, left as is).

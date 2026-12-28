@@ -10,4 +10,4 @@
 ## Projects
 
 ### forma-rebuild · in progress · 2026-12-18
-brand: forma · build done on branch forma-rebuild (uncommitted) · next: gsp-project-review · .design/projects/forma-rebuild/
+brand: forma · build done, merged to main (1.1.0); home screen widget added in 1.2.0 (2026-12-28) · next: gsp-project-review · .design/projects/forma-rebuild/
