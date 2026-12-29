@@ -127,9 +127,13 @@ class MainActivity : Activity() {
     if (s != null) {
       label.text = if (r != null) "Descanso" else s.label
       name.text = s.name
-      sub.text = noteText ?: if (r != null) "${s.label} · ${s.value}" else s.goal.orEmpty()
+      sub.text = noteText ?: if (r != null) "${short(s.label)} · ${s.value}" else s.goal.orEmpty()
     }
   }
+
+  /** "série 2 de 4" -> "S2", "aquecimento 1 de 1" -> "W1", as on the phone: the line under the countdown is narrow. */
+  private fun short(label: String) =
+    (if (label.startsWith("aquecimento")) "W" else "S") + (Regex("\\d+").find(label)?.value ?: "")
 
   // ---- layout -------------------------------------------------------------------------------
   private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -155,7 +159,7 @@ class MainActivity : Activity() {
     sub = text("IBMPlexSansCondensed_500Medium.ttf", 13f, GREY, 1)
     key = text("HankenGrotesk_500Medium.ttf", 17f, INK, 1).apply {
       text = "Feito"
-      val face = GradientDrawable().apply { setColor(SIGNAL); cornerRadius = dp(26).toFloat() }
+      val face = GradientDrawable().apply { setColor(SIGNAL); cornerRadius = dp(22).toFloat() }
       background = RippleDrawable(ColorStateList.valueOf(0x33141416), face, null)
       isClickable = true
       setOnClickListener { done() }
@@ -163,17 +167,18 @@ class MainActivity : Activity() {
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
-      setPadding(dp(24), dp(20), dp(24), dp(16))
+      // Above the done key, which sits on its own at the bottom (the round screen is only 192 dp high).
+      setPadding(dp(22), dp(16), dp(22), dp(62))
       addView(label, LinearLayout.LayoutParams(dp(110), WRAP_CONTENT))
-      addView(name, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) })
-      addView(big, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(2) })
-      addView(sub, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
-      addView(key, LinearLayout.LayoutParams(dp(112), dp(52)).apply { topMargin = dp(8) })
+      addView(name, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
+      addView(big, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)))
+      addView(sub, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
     return FrameLayout(this).apply {
       setBackgroundColor(Color.BLACK)
       addView(ring, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
       addView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+      addView(key, FrameLayout.LayoutParams(dp(92), dp(44), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(15) })
     }
   }
 }
