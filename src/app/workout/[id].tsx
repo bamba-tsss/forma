@@ -8,12 +8,14 @@ import { playChimeNow } from '../../restSound';
 import { kvGet, kvSet, newId, nowIso, one, softDelete, upsert } from '../../db';
 import { exercisesById, finishWorkout, history, planFor, workoutNotes, workoutSets, type PlannedExercise } from '../../data';
 import { suggest, type PlannedSet } from '../../logic/progression';
-import { parseWarmup, WARMUP_REST_S } from '../../logic/warmups';
+import { parseWarmup } from '../../logic/warmups';
 import {
-  firstActive, firstPending, groupCount, groupOf, groups, nextActive, upNext,
+  firstActive, firstPending, groupCount, groupOf, groups, nextActive, restAfter, upNext,
   type SeqBlock, type SetRef,
 } from '../../logic/sequence';
 import { mmss, secondsLeft, spokenDuration } from '../../logic/clock';
+import { remaining, stepKey, type WatchEvent, type WatchView } from '../../logic/watch';
+import { attachWorkout, clearWatch, confirmWatch, publishWatch } from '../../watch/link';
 
 import type { CoachMessage, Exercise, ExerciseNote, RoutineItem, Workout } from '../../logic/types';
 import { fmtWeight, fromDisplay, LB, toDisplay } from '../../logic/units';
@@ -337,8 +339,9 @@ export default function WorkoutScreen() {
   };
 
   // ---- rest --------------------------------------------------------------------------------
-  const startRest = (secs: number, nextText: string) => {
-    const end = Date.now() + secs * 1000;
+  /** `from`: when the set was ticked (a set ticked on the watch can arrive a little later). */
+  const startRest = (secs: number, nextText: string, from = Date.now()) => {
+    const end = from + secs * 1000;
     setRest({ endsAt: end, total: secs, over: false, next: nextText });
     restAlarm.current = false;
     scheduleRestEnd(end, nextText).then((ok) => { restAlarm.current = ok; });
@@ -371,19 +374,19 @@ export default function WorkoutScreen() {
 
   // ---- ticking -------------------------------------------------------------------------------
   /** Tick set `r` done (with an optional patch, e.g. the seconds held). Starts the rest or the hop, moves focus. */
-  const complete = (r: SetRef, patch: Partial<Line> = {}) => {
+  const complete = (r: SetRef, patch: Partial<Line> = {}, at = Date.now()): Promise<void> => {
     const was = lineAt(blocks, r);
-    if (!was) return;
+    if (!was) return Promise.resolve();
     const nb = patchAt(blocks, r, { ...patch, done: true });
     setBlocks(nb);
-    saveLine(nb[r.b], r.i, lineAt(nb, r)!, r.warm);
+    const saved = saveLine(nb[r.b], r.i, lineAt(nb, r)!, r.warm);
 
     const seq = toSeq(nb);
     const G = groups(seq);
     const gi = groupOf(seq, r.b);
     const n = nextActive(seq, r);
     // Rest: a warm-up's short rest; a hop has none; the end of a round or an exercise takes the group's round rest.
-    const secs = n.hop ? 0 : r.warm ? WARMUP_REST_S : groupRest(nb, G[gi] ?? [r.b]);
+    const secs = restAfter(seq, r, n);
     if (feito && groupOf(seq, feito.b) !== gi) setFeito(null);
     setHop(null);
     setCalm(false);
@@ -392,8 +395,8 @@ export default function WorkoutScreen() {
       setHop(short(nb[n.next.b].exercise.name));
       setRest(null);
       cancelRestEnd();
-    } else if (secs > 0 && n.next) {
-      startRest(secs, describe(nb, n.next));
+    } else if (secs > 0 && n.next && at + secs * 1000 > Date.now()) {
+      startRest(secs, describe(nb, n.next), at);
       restNow = secs;
     } else {
       setRest(null);
@@ -420,13 +423,14 @@ export default function WorkoutScreen() {
     AccessibilityInfo.announceForAccessibility(say);
     setActive(n.next);
     if (!sheetOpen) follow(n.left && !!n.next);
+    return saved;
   };
 
   /** Done key: tick a pending set; untick a done one (the focus moves to it, nothing else changes). */
   const onTick = (r: SetRef) => {
     const l = lineAt(blocks, r);
     if (!l) return;
-    if (!l.done) return complete(r);
+    if (!l.done) { complete(r); return; }
     const nb = patchAt(blocks, r, { done: false });
     setBlocks(nb);
     saveLine(nb[r.b], r.i, lineAt(nb, r)!, r.warm);
@@ -504,6 +508,56 @@ export default function WorkoutScreen() {
     const t2 = setTimeout(() => holdOver(), Math.max(0, hold.end - Date.now()));
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [hold]);
+
+  // ---- watch -------------------------------------------------------------------------------
+  // The watch shows the same set and rest as this screen, and its done key ticks the set here.
+  const live = !!workout && !workout.ended_at && !summary;
+  const [fromWatch, setFromWatch] = useState<WatchEvent[]>([]);
+  useEffect(() => (live ? attachWorkout(id, (ev) => setFromWatch((q) => [...q, ev])) : undefined), [live, id]);
+
+  /** One at a time: each needs the blocks as the one before left them. */
+  const applyWatch = useEffectEvent((ev: WatchEvent) => {
+    let ref: SetRef | null = null;
+    blocks.forEach((b, bi) => {
+      b.warm.forEach((_, i) => { if (stepKey(b.key, { b: bi, i, warm: true }) === ev.key) ref = { b: bi, i, warm: true }; });
+      b.lines.forEach((_, i) => { if (stepKey(b.key, { b: bi, i, warm: false }) === ev.key) ref = { b: bi, i, warm: false }; });
+    });
+    if (hold) setHold(null);
+    // Already ticked here, or removed meanwhile: nothing to save, only tell the watch.
+    if (!ref || lineAt(blocks, ref)?.done) { confirmWatch(ev); return; }
+    const { weight_kg, reps, duration_s } = ev.row;
+    complete(ref, { weight_kg, reps, duration_s }, ev.at).then(() => confirmWatch(ev), () => {});
+  });
+  useEffect(() => {
+    if (!fromWatch.length || !blocks.length) return;
+    // An outside event (the wrist), applied once the blocks from the one before are in place.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    applyWatch(fromWatch[0]);
+    setFromWatch((q) => q.slice(1));
+  }, [fromWatch, blocks]);
+
+  useEffect(() => {
+    if (!live || !blocks.length || fromWatch.length) return;
+    const view: WatchView = {
+      workoutId: id,
+      queue: remaining(toSeq(blocks), active).map(({ ref, rest: secs }) => {
+        const b = blocks[ref.b];
+        const l = lineAt(blocks, ref)!;
+        return {
+          key: stepKey(b.key, ref),
+          label: `${ref.warm ? 'aquecimento' : 'série'} ${ref.i + 1} de ${ref.warm ? b.warm.length : b.lines.length}`,
+          name: b.exercise.name,
+          value: valueOf(b, l, ref.warm),
+          goal: ref.warm ? null : goalText(l, b.goals[ref.i], b.exercise.unit),
+          rest: secs,
+          row: { exercise_id: b.exercise.id, set_index: ref.i, kind: ref.warm ? 'warmup' : 'normal', weight_kg: l.weight_kg, reps: l.reps, duration_s: l.duration_s },
+        };
+      }),
+      // Kept after it ends by itself (the watch counts and vibrates on its own); skipping moves its end to now.
+      rest: rest ? { endsAt: rest.endsAt, total: rest.total } : null,
+    };
+    publishWatch(view);
+  }, [live, id, blocks, active, rest, fromWatch]);
 
   // ---- sets and notes ------------------------------------------------------------------------
   const addSet = (bi: number) => setBlocks((prev) => prev.map((b, i) => {
@@ -592,6 +646,7 @@ export default function WorkoutScreen() {
     setHold(null);
     skipRest();
     await finishWorkout(id);
+    clearWatch(id);
     setWorkout((w) => (w ? { ...w, ended_at: nowIso() } : w));
     setSummary(true);
     askCoach();
@@ -600,6 +655,7 @@ export default function WorkoutScreen() {
   const discard = async () => {
     for (const b of blocks) for (const l of [...b.warm, ...b.lines]) if (l.done) await softDelete('sets', l.id);
     await softDelete('workouts', id);
+    clearWatch(id);
     router.dismissTo('/');
   };
 

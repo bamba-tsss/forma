@@ -17,6 +17,7 @@ import { seedIfEmpty } from '../db';
 import { refreshNotifications, useNotificationTaps } from '../notify';
 import { syncConfigured, syncNow } from '../sync';
 import { c, f } from '../ui/theme';
+import { startWatchLink } from '../watch/link';
 import { refreshWidget } from '../widget/refresh';
 
 // A deep link or a page reload still opens on top of the tabs, so Back always has somewhere to go.
@@ -67,6 +68,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!ready) return;
+    startWatchLink(); // sets ticked on the watch while the app was closed are saved first
     onForeground();
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') onForeground();

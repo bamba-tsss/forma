@@ -117,6 +117,19 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   image) are native (new APK). The web preview has no widget: check it on a phone.
 - Widget components are plain functions turned into a picture: no hooks, no React Native views, only the library's widgets.
 
+## Watch app (Wear OS, since 1.3.0, first step)
+- `watch/` is a small native Kotlin app (plain Android views, no Compose): the set to do now, the rest countdown, a done key.
+  `plugins/withWatch.js` adds it to the generated `android/` as `:watch`; the phone APK does not contain it.
+- Android links the two only when **applicationId and signing key match**: both APKs come from the same EAS project.
+- Phone side: `modules/watch-link` (local Expo module: messages, last state and an inbox on disk) → `src/watch/link.ts` →
+  the workout screen (`complete()`), or straight into the database when that screen is closed. Rules: `src/logic/watch.ts` (tested).
+- The phone sends the remaining sets as an ordered queue, each with its rest, so the watch goes on alone; it never decides the order.
+  A ticked set is resent until the phone has it on disk (`ack`) and stays hidden until the phone's state lists it in `applied`.
+- Only messages to a nearby device (`Node.isNearby`): no DataClient (it is backed up to Google's cloud), no Google Fit / Health Connect.
+- JS timers stop behind the lock screen: `publishWatch` sends at once when the app is not active.
+- Build: `npx eas-cli@latest build -p android --profile watch`; install with `adb install -r` over Wi-Fi. Raise `versionCode` in
+  `watch/build.gradle` with each version. EAS Updates never reach the watch: keep the message format compatible or reinstall it.
+
 ## Personal data in the web preview
 `assets/data/seed.json` (built by `scripts/build_data.py`) is only used in the local **web** preview:
 `metro.config.js` resolves `@seed` to it only for `platform === 'web'`; Android bundles always get

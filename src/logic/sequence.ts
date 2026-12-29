@@ -96,6 +96,16 @@ export function nextActive(blocks: SeqBlock[], ref: SetRef): Next {
   return { next: null, rest_s: after, hop: false, left: true };
 }
 
+/**
+ * Seconds to rest after `ref`, given what comes next (`nextActive`): none on a hop or at the end of the
+ * workout, a warm-up's short rest, else the longest rest of the group (the first of a bi-set usually has 0).
+ */
+export function restAfter(blocks: SeqBlock[], ref: SetRef, n: Next): number {
+  if (n.hop || !n.next) return 0;
+  if (ref.warm) return WARMUP_REST_S;
+  return Math.max(0, ...(groups(blocks)[groupOf(blocks, ref.b)] ?? [ref.b]).map((b) => blocks[b].rest_s));
+}
+
 /** The group shown in "A SEGUIR": the next group after `gi` that still has a pending set. */
 export function upNext(blocks: SeqBlock[], gi: number): number | null {
   const G = groups(blocks);

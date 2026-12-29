@@ -11,6 +11,13 @@
       },
       "channel": "apk",
       "environment": "production"
+    },
+    "watch": {
+      "extends": "apk",
+      "android": {
+        "gradleCommand": ":watch:assembleRelease",
+        "applicationArchivePath": "watch/build/outputs/apk/release/*.apk"
+      }
     }
   }
 }

@@ -1,0 +1,60 @@
+// Forma on the watch (Wear OS). Included in the generated android/ project by plugins/withWatch.js.
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+  namespace 'com.forma.watch'
+  compileSdk rootProject.ext.compileSdkVersion
+  buildToolsVersion rootProject.ext.buildToolsVersion
+
+  defaultConfig {
+    // Same id and same signing key as the phone app: Android only links the two when both match.
+    applicationId 'com.bambatsss.coach'
+    minSdkVersion 33
+    targetSdkVersion 35
+    versionCode 1
+    versionName '0.1.0'
+  }
+
+  signingConfigs {
+    release {
+      // On EAS the phone app's keystore is written here (same file its own injected Gradle script reads).
+      def work = System.getenv('EAS_BUILD_WORKINGDIR')
+      def file = work ? new File(work, 'credentials.json') : null
+      if (file != null && file.exists()) {
+        def ks = new groovy.json.JsonSlurper().parse(file).android.keystore
+        storeFile new File(ks.keystorePath)
+        storePassword ks.keystorePassword
+        keyAlias ks.keyAlias
+        keyPassword ks.keyPassword ?: ks.keystorePassword
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      signingConfig System.getenv('EAS_BUILD_WORKINGDIR') ? signingConfigs.release : signingConfigs.debug
+    }
+  }
+
+  // Not a store app: skip the store-policy checks of release builds.
+  lint {
+    checkReleaseBuilds false
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+  }
+}
+
+dependencies {
+  // Phone <-> watch channel only. No health or fitness library.
+  implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+}

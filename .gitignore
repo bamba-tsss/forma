@@ -39,6 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+/watch/build
+/modules/*/android/build
 
 # Personal data (built by scripts/build_data.py). Never commit.
 assets/data/seed.json

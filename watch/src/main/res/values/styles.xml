@@ -1,0 +1,6 @@
+<resources>
+  <style name="Forma" parent="android:Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@android:color/black</item>
+  </style>
+  <color name="ground">#F7F7F5</color>
+</resources>
