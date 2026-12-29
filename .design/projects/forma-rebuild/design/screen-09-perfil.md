@@ -17,7 +17,7 @@ ProfileKey (any tab, top-right) / Hoje signed-out row / Coach signed-out key →
  Perfil
  ┌ Account module ──────────────────────────────────────────┐
  │ CONTA E SINCRONIZAÇÃO                                     │
- │ ● breno@…                                                 │ ← LED ink on = signed in
+ │ ● email@…                                                 │ ← LED ink on = signed in
  │ ↳ tudo enviado · última sincronização 18 dez, 09:12       │ ← or "4 alterações esperando envio"
  │ [ ⟳ Sincronizar agora ]                         Sair      │ ← white key · ConfirmKey quiet
  │ ──────────────────────────────────────────────────────── │

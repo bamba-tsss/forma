@@ -552,7 +552,7 @@ async function meal(sb: Sb, uid: string, now: string, mealId: string, photo: str
   if (photo) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } });
   content.push({
     type: 'text',
-    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for a 191 cm man when sizes aren't given. Round kcal to 10 and grams to 1.${homeText ? `\n\n${homeText}\nWhen the meal clearly uses one of these products, use its values per 100 g instead of a generic food, and list it in pantry_used. If your note suggests what to eat next, pick from this list.` : ''}`,
+    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for the athlete when sizes aren't given. Round kcal to 10 and grams to 1.${homeText ? `\n\n${homeText}\nWhen the meal clearly uses one of these products, use its values per 100 g instead of a generic food, and list it in pantry_used. If your note suggests what to eat next, pick from this list.` : ''}`,
   });
   const res: any = await anthropic.beta.messages.create({
     model: MODEL,
