@@ -1,10 +1,10 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { pantry, pickPhoto, readReceipt, setPantryLeft } from '../coach';
+import { findLabels, labelsPending, pantry, pickPhoto, readReceipt, setPantryLeft } from '../coach';
 import { softDelete } from '../db';
-import { level, LEVELS } from '../logic/pantry';
+import { labelUrl, level, LEVELS } from '../logic/pantry';
 import type { PantryItem } from '../logic/types';
 import { withCoachBusy } from '../ui/coachState';
 import { dayMonth } from '../ui/dates';
@@ -15,10 +15,14 @@ import { c, space, type } from '../ui/theme';
 /** Long receipts have small print: send more pixels than for a plate of food. */
 const RECEIPT_PX = 2000;
 
+/** Where the values come from, in a word. */
+const origin = (i: PantryItem) => (labelUrl(i) ? 'do rótulo' : i.source === 'fresh' ? 'valor típico' : 'estimado');
+
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 function ItemRow({ item, open, onToggle, onChanged }: { item: PantryItem; open: boolean; onToggle: () => void; onChanged: () => void }) {
   const lv = level(item.left_pct);
+  const url = labelUrl(item);
   return (
     <View>
       <Pressable
@@ -39,8 +43,13 @@ function ItemRow({ item, open, onToggle, onChanged }: { item: PantryItem; open: 
         <View style={{ gap: space.row, paddingBottom: 12 }}>
           {item.kcal_100 != null ? (
             <Text style={type.small}>
-              Por 100 g, estimado: {num(item.kcal_100)} kcal · {num(item.protein_100 ?? 0)} g proteína · {num(item.carbs_100 ?? 0)} g carboidratos · {num(item.fat_100 ?? 0)} g gordura
+              Por 100 g, {origin(item)}: {num(item.kcal_100)} kcal · {num(item.protein_100 ?? 0)} g proteína · {num(item.carbs_100 ?? 0)} g carboidratos · {num(item.fat_100 ?? 0)} g gordura
             </Text>
+          ) : null}
+          {url ? (
+            <Pressable onPress={() => Linking.openURL(url)} accessibilityRole="link" style={{ minHeight: 48, justifyContent: 'center' }}>
+              <Text style={[type.small, { textDecorationLine: 'underline' }]}>Fonte: {url.split('/')[2].replace(/^(www|world)\./, '')}</Text>
+            </Pressable>
           ) : null}
           <KeyGroup
             label={`Quanto resta de ${item.name}`}
@@ -64,8 +73,24 @@ export default function Pantry() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  const [pending, setPending] = useState(0); // labels being looked up
+
   const load = useCallback(() => pantry().then(setItems), []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const labels = useCallback(async () => {
+    const progress = async () => { setPending(await labelsPending()); load(); };
+    try {
+      const n = await labelsPending();
+      if (!n) return;
+      setPending(n);
+      await withCoachBusy(findLabels(progress));
+    } catch {
+      // Offline or signed out: the estimates stay, and the next visit tries again.
+    } finally {
+      setPending(0);
+      load();
+    }
+  }, [load]);
+  useFocusEffect(useCallback(() => { load(); labels(); }, [load, labels]));
 
   const scan = (source: 'camera' | 'library') => async () => {
     setMsg(null);
@@ -80,6 +105,7 @@ export default function Pantry() {
     } finally {
       setBusy(false);
       load();
+      labels();
     }
   };
 
@@ -109,6 +135,7 @@ export default function Pantry() {
             <Key icon="photo_library" label="Escolher nota da galeria" disabled={busy} onPress={scan('library')} />
           </View>
           {busy || msg ? <Text style={type.small} accessibilityLiveRegion="polite">{busy ? 'O coach está lendo a nota…' : msg}</Text> : null}
+          {!busy && pending ? <Text style={type.small} accessibilityLiveRegion="polite">Procurando os rótulos: {pending > 1 ? `faltam ${pending} itens` : 'falta 1 item'}…</Text> : null}
         </Module>
         {items?.left.length ? list('Em casa', items.left) : null}
         {items?.out.length ? list('Acabou', items.out) : null}

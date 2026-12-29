@@ -22,7 +22,7 @@ export const TABLES = {
   back_checks: { cols: ['date', 'pain', 'stiffness_min', 'night_pain', 'note'], json: [], bool: ['night_pain'] },
   block_proposals: { cols: ['name', 'start_date', 'weeks', 'deload_weeks', 'summary', 'plan', 'status', 'created_at'], json: ['deload_weeks', 'plan'] },
   coach_changes: { cols: ['workout_id', 'routine_item_id', 'exercise_id', 'kind', 'from_kg', 'to_kg', 'text', 'status', 'created_at'], json: [] },
-  pantry_items: { cols: ['name', 'receipt_text', 'amount', 'kcal_100', 'protein_100', 'carbs_100', 'fat_100', 'left_pct', 'bought_on', 'created_at'], json: [] },
+  pantry_items: { cols: ['name', 'receipt_text', 'amount', 'kcal_100', 'protein_100', 'carbs_100', 'fat_100', 'left_pct', 'bought_on', 'shop', 'source', 'created_at'], json: [] },
 } as const;
 
 export type TableName = keyof typeof TABLES;
@@ -45,6 +45,9 @@ async function open() {
     await db.execAsync(
       `CREATE TABLE IF NOT EXISTS ${t} (id TEXT PRIMARY KEY NOT NULL, ${cols}, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1);`,
     );
+    // A column added in a later version: old installs get it empty (null), so it must be nullable online too.
+    const have = (await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${t})`)).map((r) => r.name);
+    for (const c of TABLES[t].cols) if (!have.includes(c)) await db.execAsync(`ALTER TABLE ${t} ADD COLUMN ${c};`);
   }
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY NOT NULL, v TEXT);

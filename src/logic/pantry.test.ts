@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyUse, inStock, level, notYetSaved, pantryNote } from './pantry.ts';
+import { applyUse, inStock, knownLabel, labelUrl, level, notYetSaved, pantryNote, plausibleLabel } from './pantry.ts';
 import type { PantryItem } from './types.ts';
 
 const item = (o: Partial<PantryItem> = {}): PantryItem => ({
@@ -32,4 +32,27 @@ test('the same receipt twice adds nothing; the same product on another day does'
   const read = [{ receipt_text: 'SKYR  natur' }, { receipt_text: 'Broccoli' }];
   assert.deepEqual(notYetSaved(read, '2026-12-10', [item()]), [{ receipt_text: 'Broccoli' }]);
   assert.equal(notYetSaved(read, '2026-12-17', [item()]).length, 2);
+});
+
+test('a product looked up before is reused, only from the same shop', () => {
+  const url = 'https://example.org/skyr';
+  const old = item({ id: 'old', receipt_text: 'Skyr Natur 1,29 x 2', shop: 'Markt', source: url });
+  assert.equal(knownLabel(item({ receipt_text: 'SKYR Natur', shop: 'markt' }), [old])?.id, 'old');
+  assert.equal(knownLabel(item({ shop: 'Other' }), [old]), null);
+  assert.equal(knownLabel(item({ shop: 'Markt' }), [{ ...old, source: 'none' }]), null);
+  assert.equal(knownLabel(item({ receipt_text: 'Milch 3,5%', shop: 'Markt' }), [{ ...old, receipt_text: 'Milch 1,5%' }]), null);
+});
+
+test('only a web page counts as a label', () => {
+  assert.deepEqual([null, 'none', 'fresh', 'https://a.b/c'].map((source) => labelUrl(item({ source }))), [null, null, null, 'https://a.b/c']);
+});
+
+test('label numbers must add up', () => {
+  const v = (kcal_100: number | null, protein_100: number, carbs_100: number, fat_100: number) => plausibleLabel({ kcal_100, protein_100, carbs_100, fat_100 });
+  assert.equal(v(286, 11, 20, 16), true); // bread, with fibre
+  assert.equal(v(62, 11, 4, 0.2), true);
+  assert.equal(v(0, 0, 0, 0), true); // water
+  assert.equal(v(1197, 11, 20, 16), false); // kJ read as kcal
+  assert.equal(v(182, 18, 37, 7), false); // per portion mixed with per 100 g
+  assert.equal(v(null, 11, 4, 0.2), false);
 });

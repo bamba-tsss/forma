@@ -210,6 +210,9 @@ export type PantryItem = {
   fat_100: number | null;
   left_pct: number; // 0–100, 0 = finished
   bought_on: string; // YYYY-MM-DD
+  shop?: string | null; // as printed on the receipt
+  /** null = label not looked up yet, 'fresh' = loose produce, 'none' = no label found, else the page the label values come from. */
+  source?: string | null;
   created_at: string;
   updated_at: string;
   deleted?: number;

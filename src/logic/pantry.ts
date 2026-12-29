@@ -57,3 +57,27 @@ export function notYetSaved<T extends { receipt_text: string }>(read: T[], bough
   const known = new Set(saved.filter((i) => !i.deleted && i.bought_on.slice(0, 10) === boughtOn).map((i) => norm(i.receipt_text)));
   return read.filter((i) => !known.has(norm(i.receipt_text)));
 }
+
+// ---- label values (coach action "labels") ----
+
+/** The product part of a receipt line: "Skyr Natur 1,29 x 2" → "skyr natur". */
+const product = (s: string) => s.toLowerCase().replace(/\s+\d+([.,]\d+)?\s*(kg)?\s*x\s.*$/, '').replace(/\s+/g, ' ').trim();
+
+/** The page the values were read from, or null while they are only an estimate. */
+export const labelUrl = (i: PantryItem): string | null => (/^https?:\/\//.test(i.source ?? '') ? i.source! : null);
+
+/** The same product of the same shop, looked up before: no need to search again. */
+export function knownLabel(item: PantryItem, saved: PantryItem[]): PantryItem | null {
+  return saved.find((s) => s.id !== item.id && labelUrl(s) && s.kcal_100 != null && (s.shop ?? '').toLowerCase() === (item.shop ?? '').toLowerCase()
+    && product(s.receipt_text) === product(item.receipt_text)) ?? null;
+}
+
+export type Per100 = { kcal_100: number; protein_100: number; carbs_100: number; fat_100: number };
+
+/** Numbers that can be a real label: in range, and the kcal roughly what the macros add up to (fibre and alcohol leave room). */
+export function plausibleLabel(v: Partial<Record<keyof Per100, number | null>>): v is Per100 {
+  const { kcal_100: k, protein_100: p, carbs_100: c, fat_100: f } = v;
+  if (![k, p, c, f].every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return false;
+  if (k! > 900 || p! + c! + f! > 101) return false;
+  return Math.abs(k! - (4 * p! + 4 * c! + 9 * f!)) <= 15 + 0.2 * k!;
+}

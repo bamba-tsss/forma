@@ -180,7 +180,7 @@ def build(today):
 
     bought = today - timedelta(days=2)
     pantry = [{"id": uid("pantry", i), "name": n, "receipt_text": n, "amount": a, "kcal_100": k, "protein_100": p, "carbs_100": ch,
-               "fat_100": f, "left_pct": left, "bought_on": bought.isoformat(), "created_at": ts(bought, 18, 0), "updated_at": ts(bought, 18, 0)}
+               "fat_100": f, "left_pct": left, "bought_on": bought.isoformat(), "shop": None, "source": "none", "created_at": ts(bought, 18, 0), "updated_at": ts(bought, 18, 0)}
               for i, (n, a, k, p, ch, f, left) in enumerate(PANTRY)]
 
     last = days[-1]

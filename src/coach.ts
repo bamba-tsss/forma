@@ -1,6 +1,6 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { all, kvGet, kvSet, newId, nowIso, todayIso, upsert, type TableName } from './db';
+import { all, kvGet, kvSet, newId, nowIso, one, todayIso, upsert, type TableName } from './db';
 import { addDays, dayPlan, foodNote, readGoals, totals, weekSummary, type Day, type DayPlan, type Goals, type Week } from './logic/food';
 import { inStock, PANTRY_DAYS } from './logic/pantry';
 import type { BlockProposal, CoachMessage, Meal, PantryItem } from './logic/types';
@@ -81,7 +81,12 @@ async function call(body: Record<string, unknown>, date = todayIso()): Promise<R
   // Save the answer on the phone right away (already online, so not dirty).
   for (const [t, rows] of Object.entries(data ?? {})) {
     if (t === 'error') continue;
-    for (const r of rows as any[]) await upsert(t as TableName, r, { dirty: false, touch: false });
+    for (const r of rows as any[]) {
+      // A level set by hand while the coach was working stays (and is pushed with the coach's values).
+      const mine = t === 'pantry_items' ? await one<PantryItem & { dirty: number }>('pantry_items', r.id) : null;
+      if (mine?.dirty) await upsert('pantry_items', { ...r, left_pct: mine.left_pct, deleted: mine.deleted });
+      else await upsert(t as TableName, r, { dirty: false, touch: false });
+    }
   }
   return data;
 }
@@ -192,6 +197,44 @@ export async function pantry(): Promise<{ left: PantryItem[]; out: PantryItem[] 
 export async function readReceipt(photo: string): Promise<number> {
   const out = await call({ action: 'receipt', photo_base64: photo });
   return (out.pantry_items ?? []).filter((i) => !i.deleted).length;
+}
+
+/** Products per call (each one can take a few searches, and a call has ~2 minutes) and calls at the same time. */
+const LABEL_BATCH = 3;
+const LABEL_CALLS = 3;
+let labelRun: Promise<void> | null = null;
+
+/** How many products still have only the coach's first estimate. */
+export async function labelsPending(): Promise<number> {
+  const { left, out } = await pantry();
+  return [...left, ...out].filter((i) => !i.source).length;
+}
+
+/**
+ * Replace the estimates with the values on the products' labels, a few products at a time. Each product is looked up
+ * once; what fails (offline, too slow) stays pending and is tried again the next time the pantry opens.
+ */
+export function findLabels(onProgress: () => void): Promise<void> {
+  labelRun ??= (async () => {
+    const { left, out } = await pantry();
+    const ids = [...left, ...out].filter((i) => !i.source).map((i) => i.id);
+    const batches: string[][] = [];
+    for (let i = 0; i < ids.length; i += LABEL_BATCH) batches.push(ids.slice(i, i + LABEL_BATCH));
+    let failed: unknown = null;
+    const worker = async () => {
+      for (let b = batches.shift(); b && !failed; b = batches.shift()) {
+        try {
+          await call({ action: 'labels', ids: b });
+          onProgress();
+        } catch (e) {
+          failed = e;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: LABEL_CALLS }, worker));
+    if (failed) throw failed;
+  })().finally(() => (labelRun = null));
+  return labelRun;
 }
 
 export async function setPantryLeft(item: PantryItem, left_pct: number) {
