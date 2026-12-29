@@ -9,7 +9,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 
-/** Vibrates when the rest ends, also with the screen off: a system alarm, like a timer app. */
+/** Vibrates when a rest or a hold ends (and when a hold starts), also with the screen off: a system alarm, like a timer app. */
 object RestAlarm {
   private fun intent(ctx: Context) =
     PendingIntent.getBroadcast(ctx, 1, Intent(ctx, RestReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -25,11 +25,26 @@ object RestAlarm {
 
 class RestReceiver : BroadcastReceiver() {
   override fun onReceive(ctx: Context, intent: Intent) {
+    val hold = Store.screen(ctx).hold
+    if (hold != null && System.currentTimeMillis() < hold.endsAt - 200) {
+      buzz(ctx, longArrayOf(0, 300)) // in position: the hold starts now
+      return Store.changed(ctx)
+    }
+    buzz(ctx, longArrayOf(0, 400, 200, 400, 200, 400))
+    if (hold == null) {
+      Store.onChange?.invoke()
+      return
+    }
+    Store.finishHold(ctx)
+    val pending = goAsync() // keeps the app awake until the phone has the set
+    Link.send(ctx, hello = false) { pending.finish() }
+  }
+
+  private fun buzz(ctx: Context, pattern: LongArray) {
     // Alarm usage: Android ignores other vibrations from an app that is not on screen.
     ctx.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(
-      VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 400), -1),
+      VibrationEffect.createWaveform(pattern, -1),
       VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
     )
-    Store.onChange?.invoke()
   }
 }

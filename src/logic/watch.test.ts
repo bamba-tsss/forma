@@ -36,7 +36,7 @@ test('the first of the queue is what the screen moves to', () => {
 });
 
 const step = (key: string, rest: number): WatchStep => ({
-  key, rest, label: '', name: '', value: '', goal: null,
+  key, rest, prep: 5, label: '', name: '', value: '', goal: null,
   row: { exercise_id: 'e', set_index: 0, kind: 'normal', weight_kg: 70, reps: 8, duration_s: null },
 });
 const state = (): WatchState => ({ workoutId: 'w', queue: [step('a', 90), step('b', 0)], rest: null, rev: 1, applied: [] });

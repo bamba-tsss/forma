@@ -8,8 +8,8 @@ export type WatchRow = {
   exercise_id: string; set_index: number; kind: 'normal' | 'warmup';
   weight_kg: number | null; reps: number | null; duration_s: number | null;
 };
-/** `rest` = seconds to rest after this set. Texts are ready to show (pt-BR). */
-export type WatchStep = { key: string; label: string; name: string; value: string; goal: string | null; rest: number; row: WatchRow };
+/** `rest` = seconds to rest after this set; `prep` = seconds to get in position before a timed one. Texts are ready to show (pt-BR). */
+export type WatchStep = { key: string; label: string; name: string; value: string; goal: string | null; rest: number; prep: number; row: WatchRow };
 export type WatchRest = { endsAt: number; total: number };
 export type WatchView = { workoutId: string | null; queue: WatchStep[]; rest: WatchRest | null };
 /** `rev` orders the messages; `applied` = ids of watch events already saved here. */

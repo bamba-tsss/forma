@@ -550,6 +550,7 @@ export default function WorkoutScreen() {
           value: valueOf(b, l, ref.warm),
           goal: ref.warm ? null : goalText(l, b.goals[ref.i], b.exercise.unit),
           rest: secs,
+          prep: prepS,
           row: { exercise_id: b.exercise.id, set_index: ref.i, kind: ref.warm ? 'warmup' : 'normal', weight_kg: l.weight_kg, reps: l.reps, duration_s: l.duration_s },
         };
       }),
@@ -557,7 +558,7 @@ export default function WorkoutScreen() {
       rest: rest ? { endsAt: rest.endsAt, total: rest.total } : null,
     };
     publishWatch(view);
-  }, [live, id, blocks, active, rest, fromWatch]);
+  }, [live, id, blocks, active, rest, fromWatch, prepS]);
 
   // ---- sets and notes ------------------------------------------------------------------------
   const addSet = (bi: number) => setBlocks((prev) => prev.map((b, i) => {

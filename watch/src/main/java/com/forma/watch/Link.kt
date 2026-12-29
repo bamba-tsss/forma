@@ -15,15 +15,15 @@ object Link {
     private set
 
   /** Sends every set the phone has not confirmed yet; `hello` also asks for the current workout. */
-  fun send(context: Context, hello: Boolean) {
+  fun send(context: Context, hello: Boolean, after: () -> Unit = {}) {
     val ctx = context.applicationContext
     sender.execute {
       val ok = runCatching {
-        val nodes = Tasks.await(Wearable.getNodeClient(ctx).connectedNodes, 10, TimeUnit.SECONDS).filter { it.isNearby }
+        val nodes = Tasks.await(Wearable.getNodeClient(ctx).connectedNodes, 3, TimeUnit.SECONDS).filter { it.isNearby }
         val client = Wearable.getMessageClient(ctx)
         for (n in nodes) {
-          for (e in Store.unsent(ctx)) Tasks.await(client.sendMessage(n.id, "/forma/done", e.toByteArray()), 10, TimeUnit.SECONDS)
-          if (hello) Tasks.await(client.sendMessage(n.id, "/forma/hello", ByteArray(0)), 10, TimeUnit.SECONDS)
+          for (e in Store.unsent(ctx)) Tasks.await(client.sendMessage(n.id, "/forma/done", e.toByteArray()), 3, TimeUnit.SECONDS)
+          if (hello) Tasks.await(client.sendMessage(n.id, "/forma/hello", ByteArray(0)), 3, TimeUnit.SECONDS)
         }
         nodes.isNotEmpty()
       }.getOrDefault(false)
@@ -31,6 +31,7 @@ object Link {
         near = ok
         Store.onChange?.invoke()
       }
+      after()
     }
   }
 }

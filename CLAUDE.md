@@ -131,6 +131,8 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   the workout screen (`complete()`), or straight into the database when that screen is closed. Rules: `src/logic/watch.ts` (tested).
 - The phone sends the remaining sets as an ordered queue, each with its rest, so the watch goes on alone; it never decides the order.
   A ticked set is resent until the phone has it on disk (`ack`) and stays hidden until the phone's state lists it in `applied`.
+- Timed sets run on the watch: prep, hold, then the set ticks itself at zero (`Store.startHold`; one system alarm for the next buzz).
+- The round screen is 192 dp and never scrolls: every line in `MainActivity` has a fixed height and shrinks its text to fit.
 - Only messages to a nearby device (`Node.isNearby`): no DataClient (it is backed up to Google's cloud), no Google Fit / Health Connect.
 - JS timers stop behind the lock screen: `publishWatch` sends at once when the app is not active.
 - Build: `npx eas-cli@latest build -p android --profile watch`; install with `adb install -r` over Wi-Fi. Raise `versionCode` in

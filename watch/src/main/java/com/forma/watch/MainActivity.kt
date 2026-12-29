@@ -19,7 +19,6 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,7 +30,10 @@ private const val TRACK = 0xFF2C2C30.toInt()
 private const val SIGNAL = 0xFFFF5A1F.toInt()
 private const val INK = 0xFF141416.toInt()
 
-/** One screen: the set to do now, the rest countdown (number + ring) and the done key. */
+/**
+ * One screen: the set to do now, the countdown (rest or hold: number + ring) and one key. Every line has a
+ * fixed height and shrinks its text to fit, so nothing can push the key off the round screen (no scrolling).
+ */
 class MainActivity : Activity() {
   private val main = Handler(Looper.getMainLooper())
   private lateinit var ring: Ring
@@ -42,6 +44,7 @@ class MainActivity : Activity() {
   private lateinit var key: TextView
   private var step: Step? = null
   private var rest: Rest? = null
+  private var hold: Hold? = null
   private var lastTap = 0L
   private var visible = false
 
@@ -76,13 +79,19 @@ class MainActivity : Activity() {
 
   private val tick = Runnable { drawTime() }
 
-  private fun done() {
+  private fun press() {
     val s = step ?: return
-    val now = SystemClock.elapsedRealtime()
-    if (now - lastTap < 1200) return // a double tap must not tick two sets
-    lastTap = now
+    val tapped = SystemClock.elapsedRealtime()
+    if (tapped - lastTap < 1200) return // a double tap must not tick two sets
+    lastTap = tapped
     key.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-    Store.done(this, s.key)
+    val h = hold
+    when {
+      h != null && now() < h.startsAt -> Store.cancelHold(this)
+      h != null -> Store.finishHold(this)
+      s.seconds != null -> Store.startHold(this, s)
+      else -> Store.done(this, s.key)
+    }
     Link.send(this, hello = false)
   }
 
@@ -90,6 +99,7 @@ class MainActivity : Activity() {
     val s = Store.screen(this)
     step = s.step
     rest = s.rest
+    hold = s.hold
     key.visibility = if (s.step != null) View.VISIBLE else View.GONE
     val note = if (s.waiting > 0 && !Link.near) "Celular longe · ${s.waiting} por enviar" else null
     if (s.step == null) {
@@ -101,39 +111,69 @@ class MainActivity : Activity() {
       }
       sub.text = note.orEmpty()
     }
-    key.contentDescription = s.step?.let { "Feito: ${it.name}, ${it.label}, ${it.value}" }
     noteText = note
     drawTime()
   }
 
   private var noteText: String? = null
 
+  private fun now() = System.currentTimeMillis()
+
+  private fun countdown(endsAt: Long, total: Float, now: Long) {
+    val left = ceil((endsAt - now) / 1000.0).toInt().coerceAtLeast(0)
+    big.text = "%d:%02d".format(left / 60, left % 60)
+    ring.share = ((endsAt - now) / total).coerceIn(0f, 1f)
+    main.postDelayed(tick, ((endsAt - now) % 1000).coerceAtLeast(20))
+  }
+
   /** The part that changes every second. */
   private fun drawTime() {
     main.removeCallbacks(tick)
-    val now = System.currentTimeMillis()
+    val now = now()
+    val h = hold
+    if (h != null && step != null) return drawHold(h, now)
     val r = rest?.takeIf { it.endsAt > now }
     val s = step
     if (r != null) {
-      val left = ceil((r.endsAt - now) / 1000.0).toInt()
-      big.text = "%d:%02d".format(left / 60, left % 60)
-      ring.share = ((r.endsAt - now) / (r.total * 1000f)).coerceIn(0f, 1f)
-      main.postDelayed(tick, ((r.endsAt - now) % 1000).coerceAtLeast(20))
+      countdown(r.endsAt, r.total * 1000f, now)
     } else {
       ring.share = 0f
       big.text = s?.value.orEmpty()
     }
     big.visibility = if (big.text.isEmpty()) View.GONE else View.VISIBLE
     if (s != null) {
-      label.text = if (r != null) "Descanso" else s.label
+      label.text = if (r != null) "Descanso" else short(s.label)
       name.text = s.name
-      sub.text = noteText ?: if (r != null) "${short(s.label)} · ${s.value}" else s.goal.orEmpty()
+      sub.text = noteText ?: if (r != null) "${short(s.label).substringBefore(' ')} · ${s.value}" else s.goal.orEmpty()
+      setKey(if (s.seconds != null) "Iniciar" else "Feito", s)
     }
   }
 
-  /** "série 2 de 4" -> "S2", "aquecimento 1 de 1" -> "W1", as on the phone: the line under the countdown is narrow. */
+  /** A timed set: seconds to get in position, then the hold. The alarm ticks the set at zero, also with the screen off. */
+  private fun drawHold(h: Hold, now: Long) {
+    if (now > h.endsAt + 1500) { // the alarm never came (watch restarted): tick it here
+      main.post { Store.finishHold(this); Link.send(this, hello = false) }
+      return
+    }
+    val s = step ?: return
+    val ready = now >= h.startsAt
+    if (ready) countdown(h.endsAt, (h.endsAt - h.startsAt).toFloat(), now)
+    else countdown(h.startsAt, s.prep * 1000f, now)
+    big.visibility = View.VISIBLE
+    label.text = if (ready) "Segure" else "Prepare-se"
+    name.text = s.name
+    sub.text = "${short(s.label).substringBefore(' ')} · ${s.value}"
+    setKey(if (ready) "Feito" else "Cancelar", s)
+  }
+
+  private fun setKey(legend: String, s: Step) {
+    key.text = legend
+    key.contentDescription = "$legend: ${s.name}, ${s.label}, ${s.value}"
+  }
+
+  /** "série 2 de 4" -> "S2 de 4", "aquecimento 1 de 1" -> "W1 de 1", as on the phone: the round screen is narrow at the top. */
   private fun short(label: String) =
-    (if (label.startsWith("aquecimento")) "W" else "S") + (Regex("\\d+").find(label)?.value ?: "")
+    label.replace("aquecimento ", "W").replace("série ", "S")
 
   // ---- layout -------------------------------------------------------------------------------
   private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -148,31 +188,35 @@ class MainActivity : Activity() {
     includeFontPadding = false
   }
 
+  /** Shrinks the text (never below `min`) until it fits the line's fixed box. */
+  private fun TextView.fit(min: Int, max: Int) =
+    setAutoSizeTextTypeUniformWithConfiguration(min, max, 1, TypedValue.COMPLEX_UNIT_SP)
+
   private fun build(): View {
     ring = Ring(this)
-    label = text("IBMPlexSansCondensed_500Medium.ttf", 13f, GREY, 1).apply { isAllCaps = true; letterSpacing = 0.06f }
+    label = text("IBMPlexSansCondensed_500Medium.ttf", 13f, GREY, 1).apply { isAllCaps = true; letterSpacing = 0.06f; fit(9, 13) }
     big = text("HankenGrotesk_300Light.ttf", 34f, LIGHT, 1).apply {
       fontFeatureSettings = "tnum"
-      setAutoSizeTextTypeUniformWithConfiguration(18, 34, 1, TypedValue.COMPLEX_UNIT_SP)
+      fit(18, 34)
     }
-    name = text("HankenGrotesk_500Medium.ttf", 15f, LIGHT, 2)
-    sub = text("IBMPlexSansCondensed_500Medium.ttf", 13f, GREY, 1)
-    key = text("HankenGrotesk_500Medium.ttf", 17f, INK, 1).apply {
+    name = text("HankenGrotesk_500Medium.ttf", 15f, LIGHT, 2).apply { fit(11, 15) }
+    sub = text("IBMPlexSansCondensed_500Medium.ttf", 13f, GREY, 1).apply { fit(10, 13) }
+    key = text("HankenGrotesk_500Medium.ttf", 16f, INK, 1).apply {
       text = "Feito"
       val face = GradientDrawable().apply { setColor(SIGNAL); cornerRadius = dp(22).toFloat() }
       background = RippleDrawable(ColorStateList.valueOf(0x33141416), face, null)
       isClickable = true
-      setOnClickListener { done() }
+      setOnClickListener { press() }
     }
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
       // Above the done key, which sits on its own at the bottom (the round screen is only 192 dp high).
-      setPadding(dp(22), dp(16), dp(22), dp(62))
-      addView(label, LinearLayout.LayoutParams(dp(110), WRAP_CONTENT))
-      addView(name, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
-      addView(big, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)))
-      addView(sub, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+      setPadding(dp(26), dp(17), dp(26), dp(61))
+      addView(label, LinearLayout.LayoutParams(dp(92), dp(17)))
+      addView(name, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)))
+      addView(big, LinearLayout.LayoutParams(MATCH_PARENT, dp(40)))
+      addView(sub, LinearLayout.LayoutParams(MATCH_PARENT, dp(18)))
     }
     return FrameLayout(this).apply {
       setBackgroundColor(Color.BLACK)
