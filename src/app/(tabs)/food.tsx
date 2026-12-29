@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, type TextInput, View } from 'react-native';
 import { addMeal, editMeal, estimateMeal, foodPlan, mealPhoto, mealsOn, pantry, pickPhoto, recentMeals } from '../../coach';
 import { softDelete, todayIso } from '../../db';
 import { DEFAULT_TARGETS, favourites, thousands, totals, verdict, weekLine, type DayPlan, type Targets, type Week } from '../../logic/food';
-import type { Meal } from '../../logic/types';
+import { mealHints, mealText } from '../../logic/mealInput';
+import type { Meal, PantryItem } from '../../logic/types';
 import { withCoachBusy } from '../../ui/coachState';
 import { DayTypeRow } from '../../ui/DayTypeRow';
 import { longDate } from '../../ui/dates';
@@ -129,7 +130,7 @@ export default function Food() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [favs, setFavs] = useState<Meal[]>([]);
   const [food, setFood] = useState<{ plan: DayPlan; week: Week; workoutToday: boolean } | null>(null);
-  const [stock, setStock] = useState(0);
+  const [home, setHome] = useState<PantryItem[]>([]);
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,11 +138,11 @@ export default function Food() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [ms, recent, fp, home] = await Promise.all([mealsOn(date), recentMeals(), foodPlan(date), pantry()]);
+    const [ms, recent, fp, pn] = await Promise.all([mealsOn(date), recentMeals(), foodPlan(date), pantry()]);
     setMeals(ms);
     setFavs(favourites(recent));
     setFood(fp);
-    setStock(home.left.length);
+    setHome(pn.left);
   }, [date]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -154,12 +155,22 @@ export default function Food() {
     }
   };
 
+  // The product's name goes in and the cursor waits after it for the next food.
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const pick = (t: string) => {
+    setText(t);
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelection?.(t.length, t.length); // missing on web, where the cursor is already at the end
+    });
+  };
+
   const add = async () => {
-    if (!text.trim() && !photo) return;
+    if (!mealText(text) && !photo) return;
     setBusy(true);
     setMsg(null);
     try {
-      const m = await addMeal({ date, text, photo });
+      const m = await addMeal({ date, text: mealText(text), photo });
       setText('');
       setPhoto(null);
       await load();
@@ -186,7 +197,9 @@ export default function Food() {
   const why = food?.plan.why ? (isToday ? food.plan.why : food.plan.why.replace(/de hoje/g, 'do dia')) : null;
   const v = verdict(tot, targets, isToday ? new Date().getHours() : null);
   const overKcal = Math.round(tot.kcal - targets.kcal);
-  const canAdd = !busy && (!!text.trim() || !!photo);
+  const canAdd = !busy && (!!mealText(text) || !!photo);
+  const stock = home.length;
+  const hints = busy ? [] : mealHints(text, home);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -242,6 +255,7 @@ export default function Food() {
 
         <Module style={{ gap: space.row }}>
           <Field
+            ref={field}
             label="Refeição"
             value={text}
             onChangeText={setText}
@@ -249,6 +263,17 @@ export default function Food() {
             multiline
             inputStyle={{ minHeight: 64 }}
           />
+          {hints.length ? (
+            <View style={{ gap: space.keyGap }}>
+              <Text style={type.label} maxFontSizeMultiplier={2}>Da despensa</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.keyGap }}>
+                {hints.map((h) => (
+                  <Key key={h.item.id} title={h.item.name} label={`Usar ${h.item.name}, da despensa`} onPress={() => pick(h.text)}
+                    style={{ maxWidth: '100%', paddingVertical: 8 }} />
+                ))}
+              </View>
+            </View>
+          ) : null}
           {photo ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.row }}>
               <Thumb photo={photo} size={72} />

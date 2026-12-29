@@ -55,6 +55,8 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   first estimated by Claude; the photo is not stored). Then `labels` replaces the estimates with real label values, 3 products per call:
   Open Food Facts first, web search second. `source` holds the page (or `fresh` / `none`); a url counts only if it was in the search results. Meals use those values and lower `left_pct` on their first estimate only;
   chat suggests food from the list. Rules in `src/logic/pantry.ts`: a meal can only lower a level, the same receipt twice adds nothing.
+- **Meal field suggestions:** while a meal is typed, `mealHints` (`src/logic/mealInput.ts`) offers matching pantry products under the
+  field; a tap puts the exact name in and leaves ", " for the next food (`mealText` drops it on save). On the phone only, no AI call.
 - **Back check:** table `back_checks`, card `src/ui/BackCheckCard.tsx`, red flags in `src/logic/back.ts`.
 - **Blocks run on cycles** (full rotations of the routines), not calendar weeks (`blockStatus`, `blockState`).
 - Ship order when a change spans them: migration → phone update → function.
