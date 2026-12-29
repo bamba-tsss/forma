@@ -44,7 +44,7 @@ Brazilian Portuguese, exercise names stay in English, and everything works offli
   routines, and an exercise library of 870+ exercises with pictures from
   [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain).
 - **Comida (Food)**: meals by text or photo, estimated by the coach; a pantry filled from supermarket
-  receipts, with label values from [Open Food Facts](https://world.openfoodfacts.org) (ODbL) or the web; protein and calorie bars; rest and
+  receipts, with label values from [Open Food Facts](https://world.openfoodfacts.org) (ODbL) or the web, and suggested by name while you type a meal; protein and calorie bars; rest and
   training-day targets; "the week is the unit" (a big day is paid back over the next days).
 - **Corpo (Body)**: weight, waist and chest trends, back-check history.
 - **Home screen widget**: the next workout, the one in progress (one slot of the plate per exercise)

@@ -456,3 +456,11 @@ npm test 59 pass; expo lint on both files clean; typecheck clean for both files 
 - `react-native-android-widget`: `src/widget/` (look, data, refresh, task handler), `src/logic/widget.ts` (words, tested), `index.ts` as app entry, `src/app/start.tsx` for the hub's deep link.
 - Native code: shipped as a new APK (build 49ce0453, same keystore), not as an update. The owner tested it on the phone; merged to main (5db06c4).
 - Checks: npm test 64/64, typecheck clean, lint 0 errors, Android bundle contains the widget. expo-doctor: one warning (8 Expo packages one patch behind, left as is).
+
+---
+
+## Pantry (28-29 Dec, app 1.2.0, phone updates only)
+- Comida → Despensa (`src/app/pantry.tsx`): receipt photo to a list of products with four levels (Cheio, Metade, Pouco, Acabou), values per 100 g and their source ("do rótulo", "valor típico", "estimado").
+- Meal field: matching products appear under it as white keys, label "Da despensa", at most 3. They wrap instead of scrolling sideways, so two similar products are both visible. A tap keeps the amount and puts the cursor back at the end.
+- `Key` text now wraps when the key has a maximum width; `Field` takes a `ref` (`src/ui/kit.tsx`).
+- Checks: npm test 78/78, typecheck clean, lint 0 errors (1 known require warning). Keyboard and cursor after a tap: only a phone can show it.

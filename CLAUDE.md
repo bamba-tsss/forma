@@ -43,7 +43,8 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
 - **Coach brain:** `scripts/build_brain.py` copies a folder of Markdown notes (`CLAUDE.md`, `nutrition.md`,
   latest `plans/YYYY-MM.md`) into `brain.ts` (git-ignored). Rebuild and redeploy after changing them.
   Deploy sends `index.ts`, `brain.ts` and `logic/*.ts` (the deploy replaces all files), `verify_jwt: false`
-  (the function checks the user itself).
+  (the function checks the user itself). After a deploy: OPTIONS answers 200, an unsigned POST 401, and the files read back
+  equal the local ones (`types.ts` isn't returned: types only).
 - **Shared logic:** the function runs copies of `src/logic/{types,units,progression,adjust,pantry}.ts`
   (`sh scripts/sync_logic.sh`; `npm test` fails when they differ).
 - **Post-workout:** Claude returns a comment plus one decision per exercise; `src/logic/adjust.ts` applies
@@ -55,8 +56,11 @@ Personal notes for your own install go in `CLAUDE.local.md` (git-ignored, loaded
   first estimated by Claude; the photo is not stored). Then `labels` replaces the estimates with real label values, 3 products per call:
   Open Food Facts first, web search second. `source` holds the page (or `fresh` / `none`); a url counts only if it was in the search results. Meals use those values and lower `left_pct` on their first estimate only;
   chat suggests food from the list. Rules in `src/logic/pantry.ts`: a meal can only lower a level, the same receipt twice adds nothing.
+  Search results list the product's `marks` (organic associations), since a receipt often prints the mark, not the variety. A wrong product
+  is worse than none. To correct a row by SQL, leave `updated_at` alone: the phone pulls by `synced_at`.
 - **Meal field suggestions:** while a meal is typed, `mealHints` (`src/logic/mealInput.ts`) offers matching pantry products under the
   field; a tap puts the exact name in and leaves ", " for the next food (`mealText` drops it on save). On the phone only, no AI call.
+  It is only a shortcut: `meal` sends the free text with the whole pantry list, and Claude matches by meaning.
 - **Back check:** table `back_checks`, card `src/ui/BackCheckCard.tsx`, red flags in `src/logic/back.ts`.
 - **Blocks run on cycles** (full rotations of the routines), not calendar weeks (`blockStatus`, `blockState`).
 - Ship order when a change spans them: migration → phone update → function.
@@ -140,7 +144,8 @@ Without `seed.json`, or with `FORMA_DEMO=1`, the web preview loads `assets/data/
 athlete (`python3 -I scripts/build_demo_seed.py`, dated up to the day it runs). README screenshots
 (`docs/screenshots/`) and images (`docs/brand/`, rendered from `docs/brand/art.html`) use only that demo
 data: never take screenshots of a real account. The "demo" entry in `.claude/launch.json` (port 8102)
-serves it.
+serves it. The browser keeps the first demo data per address, and only one tab can hold its database: for fresh data, or on a
+`createSyncAccessHandle` error, open another address such as `http://test1.localhost:8102`.
 
 ## Commands
 - `npm test` (logic tests), `npm run typecheck`, `npx expo lint`
