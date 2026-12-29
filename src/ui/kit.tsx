@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { Children, isValidElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo, Animated, BackHandler, KeyboardAvoidingView, Modal, PanResponder, PixelRatio, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
@@ -169,7 +169,7 @@ export function Key({
       ) : icon ? (
         <Icon name={icon} size={size === 'lg' || iconOnly ? 24 : 20} color={ink} fill={iconFill} />
       ) : null}
-      {title ? <Text style={[legend, { color: ink }]} maxFontSizeMultiplier={2}>{title}</Text> : null}
+      {title ? <Text style={[legend, { color: ink, flexShrink: 1 }]} maxFontSizeMultiplier={2}>{title}</Text> : null}
       {selected ? <View pointerEvents="none" style={s.selBar} /> : null}
     </Pressable>
   );
@@ -334,6 +334,7 @@ function FocusRing({ on, radius, children, style }: { on: boolean; radius: numbe
 /** Text input in a well with a 1 dp edge; persistent label above, optional helper line under. */
 export function Field({ label, helper, workout, style, inputStyle: inStyle, onFocus, onBlur, multiline, ...rest }: TextInputProps & {
   label?: string; helper?: string; workout?: boolean; style?: StyleProp<ViewStyle>; inputStyle?: StyleProp<TextStyle>;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const [focused, setFocused] = useState(false);
   return (

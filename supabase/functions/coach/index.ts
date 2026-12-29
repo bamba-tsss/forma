@@ -552,7 +552,7 @@ async function meal(sb: Sb, uid: string, now: string, mealId: string, photo: str
   if (photo) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } });
   content.push({
     type: 'text',
-    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for a 191 cm man when sizes aren't given. Round kcal to 10 and grams to 1.${homeText ? `\n\n${homeText}\nWhen the meal clearly uses one of these products, use its values per 100 g instead of a generic food, and list it in pantry_used. If your note suggests what to eat next, pick from this list.` : ''}`,
+    text: `Estimate this meal (eaten ${m.eaten_at}). The athlete's words: "${m.text || '(none, see photo)'}".\nOther meals that day:\n${sofar}\n${food ?? `Targets: ~${targets?.kcal ?? '?'} kcal, ${targets?.protein ?? '?'} g protein.`}\nThe note is about this meal against that day's targets and the week so far: the number and what to do next, no moralising.\nUse typical portions for the athlete when sizes aren't given. Round kcal to 10 and grams to 1.${homeText ? `\n\n${homeText}\nWhen the meal clearly uses one of these products, use its values per 100 g instead of a generic food, and list it in pantry_used. If your note suggests what to eat next, pick from this list.` : ''}`,
   });
   const res: any = await anthropic.beta.messages.create({
     model: MODEL,
@@ -686,7 +686,7 @@ const LABELS_SCHEMA = {
 const LABEL_TOOLS = [
   {
     name: 'search_labels',
-    description: 'Search Open Food Facts, a database of packaged foods with the values printed on their labels. Returns up to 8 products (name, brand, shops, pack size, values per 100 g, url). Every word must match, so use 1-3 distinctive words written out in full, not receipt abbreviations; with no hits, try fewer or other words.',
+    description: 'Search Open Food Facts, a database of packaged foods with the values printed on their labels. Returns up to 8 products (name, brand, shops, marks, pack size, values per 100 g, url). Every word must match, so use 1-3 distinctive words written out in full, not receipt abbreviations. A mark such as "Bioland" can\'t be searched: leave it out and look for it under marks. With no hits, try fewer or other words.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -713,11 +713,11 @@ async function searchLabels(input: any, found: Map<string, Found>): Promise<stri
   const shop = clean(input.shop);
   const q = new URLSearchParams({
     q: shop ? `${words} stores:"${shop}"` : words, page_size: '8', langs: /^[a-z]{2}$/.test(input.lang) ? input.lang : 'en',
-    fields: 'code,product_name,brands,stores,quantity,nutriments',
+    fields: 'code,product_name,brands,stores,labels,quantity,nutriments',
   });
   const res = await fetch(`https://search.openfoodfacts.org/search?${q}`, { headers: { 'User-Agent': 'food-log/1.0' }, signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
-  const list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? '?')).replaceAll('xx:', '');
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).replace(/^[a-z]{2}:/, '')).join(', ') : String(v ?? '?'));
   const lines: string[] = [];
   for (const h of (await res.json()).hits ?? []) {
     const n = h.nutriments ?? {};
@@ -725,7 +725,7 @@ async function searchLabels(input: any, found: Map<string, Found>): Promise<stri
     if (!/^\d+$/.test(h.code) || !plausibleLabel(v)) continue;
     const url = `https://world.openfoodfacts.org/product/${h.code}`;
     found.set(url, { url, kcal_100: v.kcal_100, protein_100: v.protein_100, carbs_100: v.carbs_100, fat_100: v.fat_100 });
-    lines.push(`- ${h.product_name} | ${list(h.brands)} | shops: ${list(h.stores)} | ${h.quantity ?? '?'} | ${v.kcal_100} kcal, ${v.protein_100} P, ${v.carbs_100} C, ${v.fat_100} F | ${url}`);
+    lines.push(`- ${h.product_name} | ${list(h.brands)} | shops: ${list(h.stores)} | marks: ${list(h.labels)} | ${h.quantity ?? '?'} | ${v.kcal_100} kcal, ${v.protein_100} P, ${v.carbs_100} C, ${v.fat_100} F | ${url}`);
   }
   return lines.join('\n') || 'No products found.';
 }
