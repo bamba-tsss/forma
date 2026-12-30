@@ -1,6 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, Vibration, View, type HostInstance, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AccessibilityInfo, Keyboard, Pressable, ScrollView, Text, Vibration, View, type HostInstance, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askWorkoutComment, workoutComment } from '../../coach';
 import { cancelRestEnd, scheduleRestEnd } from '../../notify';
@@ -148,6 +148,9 @@ export default function WorkoutScreen() {
   const blocksRef = useRef<Block[]>([]);
   useEffect(() => { blocksRef.current = blocks; }, [blocks]);
   const [notes, setNotes] = useState<Record<string, ExerciseNote>>({});
+  // The newest notes, for `setNote`: a letter and a pain score can change before the next render.
+  const notesRef = useRef<Record<string, ExerciseNote>>({});
+  const noteWrites = useRef<Promise<unknown>>(Promise.resolve());
   const [cycle, setCycle] = useState<string | null>(null);
   const [prepS, setPrepS] = useState(DEFAULT_PREP_S);
 
@@ -242,7 +245,8 @@ export default function WorkoutScreen() {
     setBlocks(merged);
     // Keep the set in focus when coming back (exercise detail, library); otherwise the first pending one.
     setActive((prev) => (prev && lineAt(merged, prev) ? prev : firstActive(toSeq(merged))));
-    setNotes(Object.fromEntries(ns.map((n) => [n.exercise_id, n])));
+    notesRef.current = Object.fromEntries(ns.map((n) => [n.exercise_id, n]));
+    setNotes(notesRef.current);
     follow();
   }, [id]);
 
@@ -576,11 +580,13 @@ export default function WorkoutScreen() {
     setBlocks((prev) => prev.map((b, i) => (i === bi ? { ...b, lines: b.lines.slice(0, -1), goals: b.goals.slice(0, -1) } : b)));
   };
 
-  const setNote = async (exId: string, patch: Partial<ExerciseNote>) => {
-    const cur = notes[exId] ?? { id: `note_${id}_${exId}`, workout_id: id, exercise_id: exId, knee: null, back: null, note: '', updated_at: nowIso() };
+  /** Saved on every change (each letter too), one write after the other: closing the sheet can't lose a note. */
+  const setNote = (exId: string, patch: Partial<ExerciseNote>) => {
+    const cur = notesRef.current[exId] ?? { id: `note_${id}_${exId}`, workout_id: id, exercise_id: exId, knee: null, back: null, note: '', updated_at: nowIso() };
     const n = { ...cur, ...patch };
-    setNotes((p) => ({ ...p, [exId]: n }));
-    await upsert('exercise_notes', n);
+    notesRef.current = { ...notesRef.current, [exId]: n };
+    setNotes(notesRef.current);
+    noteWrites.current = noteWrites.current.catch(() => {}).then(() => upsert('exercise_notes', n));
   };
 
   // ---- sheets --------------------------------------------------------------------------------
@@ -590,6 +596,7 @@ export default function WorkoutScreen() {
   };
   function closeSheet() {
     if (!sheetOpen) return;
+    Keyboard.dismiss(); // blurs the field while it still exists, so a typed pain score is saved too
     setSheetOpen(false);
     // No auto-advance while a sheet is open: check the focus again now (Notas may have removed sets).
     setActive((a) => {
@@ -921,6 +928,7 @@ export default function WorkoutScreen() {
               : sheet?.kind === 'in' && aBlock && active ? `${sheet.field === 'weight' ? 'Peso' : sheet.field === 'reps' ? 'Reps' : 'Segundos'}${isBi ? ` · ${aBlock.exercise.name} ·` : ' da'} ${active.warm ? 'aquecimento' : 'série'} ${active.i + 1}`
                 : ''}
           title={sheet?.kind === 'seq' ? title : sheet?.kind === 'notes' ? 'Notas, dor e séries' : aBlock?.exercise.name}
+          footer={sheet?.kind === 'notes' ? <Key size="lg" wide icon="check" title="Salvar" onPress={closeSheet} /> : undefined}
         >
           {sheet?.kind === 'seq' ? (
             <View>
@@ -981,8 +989,7 @@ export default function WorkoutScreen() {
                       label="Nota"
                       placeholder="como foi, ajuste da máquina…"
                       defaultValue={note?.note ?? ''}
-                      onEndEditing={(e) => setNote(ex.id, { note: e.nativeEvent.text })}
-                      onBlur={(e: any) => { const v = e?.nativeEvent?.text ?? e?.target?.value; if (typeof v === 'string' && v !== (note?.note ?? '')) setNote(ex.id, { note: v }); }}
+                      onChangeText={(v) => setNote(ex.id, { note: v })}
                     />
                     <View style={{ flexDirection: 'row', gap: space.pairGap }}>
                       <Key size="lg" icon="remove" title="Série" label={`Remover uma série de ${ex.name}`} grow onPress={() => removeSet(b)} />
@@ -1060,14 +1067,14 @@ function ElapsedKicker({ startedAt, cycle }: { startedAt: string; cycle: string 
 }
 
 /** Inline sheet over the page (the strip stays visible below it); the kicker repeats a running rest. */
-function WorkoutSheet({ open, onClose, kicker, title, rest, children }: {
-  open: boolean; onClose: () => void; kicker: string; title?: string; rest: Rest | null; children: ReactNode;
+function WorkoutSheet({ open, onClose, kicker, title, rest, footer, children }: {
+  open: boolean; onClose: () => void; kicker: string; title?: string; rest: Rest | null; footer?: ReactNode; children: ReactNode;
 }) {
   const running = !!rest && !rest.over;
   const now = useClock(open && running);
   const left = running && now ? secondsLeft(rest!.endsAt, now) : 0;
   return (
-    <Sheet host="inline" workout visible={open} onClose={onClose} kicker={left ? `${kicker} · descanso ${mmss(left)}` : kicker} title={title}>
+    <Sheet host="inline" workout visible={open} onClose={onClose} kicker={left ? `${kicker} · descanso ${mmss(left)}` : kicker} title={title} footer={footer}>
       {children}
     </Sheet>
   );
